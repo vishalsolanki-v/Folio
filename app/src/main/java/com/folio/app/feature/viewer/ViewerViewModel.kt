@@ -39,14 +39,18 @@ sealed interface ViewerUiState {
  * Resolves the file, picks its viewer and records it in Recents (plan §4.7). When the original can't be read any
  * more, shows the private copy instead, still recorded under the original URI so Recents keeps one row.
  */
-class ViewerViewModel(private val container: AppContainer, handle: SavedStateHandle) : ViewModel() {
+class ViewerViewModel(private val container: AppContainer, private val handle: SavedStateHandle) : ViewModel() {
     companion object {
         const val RELOAD_KEY = "reload"
+        private const val RENAMED_KEY = "renamedUri"
     }
 
     val route = handle.toRoute<Viewer>()
-    private val activeUri = MutableStateFlow(route.uri)
+    /** The route's URI, or the new one after a rename here (saved, so a restored screen doesn't look for the old name). */
+    private val activeUri = MutableStateFlow(handle[RENAMED_KEY] ?: route.uri)
     val currentUri: StateFlow<String> = activeUri
+    /** The Recents row for this file; another URI when Recents already had it with lasting access (Library.recordOpen). */
+    private val recentUri = MutableStateFlow(activeUri.value)
     val viewerState = ViewerState()
 
     /** Bumped by the editor after a save (via this entry's saved state) so the content reloads. */
@@ -62,7 +66,7 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
     private val _renameCompleted = MutableStateFlow(0)
     val renameCompleted: StateFlow<Int> = _renameCompleted
 
-    val pinned: StateFlow<Boolean> = combine(container.library.observeRecents(), activeUri) { rows, uri ->
+    val pinned: StateFlow<Boolean> = combine(container.library.observeRecents(), recentUri) { rows, uri ->
         rows.any { it.uri == uri && it.pinned }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -76,8 +80,8 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
 
     private suspend fun open() {
         viewerState.paper = container.settings.settings.first().paper
-        val uri = Uri.parse(route.uri)
-        val found = container.fileResolver.resolveOrCopy(route.uri, container.localCopies, route.mimeHint, route.source)
+        val uri = Uri.parse(activeUri.value)
+        val found = container.fileResolver.resolveOrCopy(activeUri.value, container.localCopies, route.mimeHint, route.source)
         if (found == null) {
             _state.value = ViewerUiState.Unavailable(
                 if (uri.scheme == ContentResolver.SCHEME_FILE && route.source != null) {
@@ -95,10 +99,10 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
         if (route.record) record(file, fromCopy)
     }
 
-    fun togglePin() = viewModelScope.launch { container.library.setPinned(activeUri.value, !pinned.value) }
+    fun togglePin() = viewModelScope.launch { container.library.setPinned(recentUri.value, !pinned.value) }
 
     fun removeFromRecents(done: () -> Unit) = viewModelScope.launch {
-        container.library.remove(activeUri.value)
+        container.library.remove(recentUri.value)
         done()
     }
 
@@ -106,7 +110,6 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
         val s = (_state.value as? ViewerUiState.Ready) ?: return@launch
         _renameError.value = null
         val safeName = LocalCopies.safeName(newName)
-        val oldUri = activeUri.value
         val oldFileUri = s.file.uri
         val newUri = withContext(Dispatchers.IO) { Sharing.renameFile(container.context, oldFileUri, safeName) }
         if (newUri == null) {
@@ -115,8 +118,11 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
         }
         val actualName = withContext(Dispatchers.IO) { Sharing.displayName(container.context, newUri) }
             ?.takeIf { it.isNotBlank() } ?: safeName
-        container.library.rename(oldUri, actualName, newUri.toString())
+        val persisted = withContext(Dispatchers.IO) { UriAccess.isPersisted(container.context, newUri) }
+        container.library.rename(recentUri.value, actualName, newUri.toString(), persisted)
+        handle[RENAMED_KEY] = newUri.toString()
         activeUri.value = newUri.toString()
+        recentUri.value = newUri.toString()
         val updatedFile = s.file.copy(name = actualName, uri = newUri)
         _state.value = s.copy(file = updatedFile)
         _canRename.value = withContext(Dispatchers.IO) { UriAccess.canRename(container.context, newUri) }
@@ -134,20 +140,21 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
 
     private suspend fun record(file: OpenedFile, fromCopy: Boolean) = withContext(Dispatchers.IO) {
         val context = container.context
-        val uri = Uri.parse(route.uri)
+        val key = activeUri.value
+        val uri = Uri.parse(key)
         val persisted = !fromCopy && UriAccess.isPersisted(context, uri)
         val copyPath = when {
-            fromCopy -> container.localCopies.find(route.uri)?.path
+            fromCopy -> container.localCopies.find(key)?.path
             persisted || UriAccess.isInsideTree(uri) || uri.scheme != ContentResolver.SCHEME_CONTENT -> null
             !container.settings.settings.first().keepCopies -> null
             file.sizeBytes > LocalCopies.MAX_FILE_BYTES -> null
             else -> runCatching {
-                context.contentResolver.openInputStream(uri)?.use { container.localCopies.store(route.uri, file.name, it) }?.path
+                context.contentResolver.openInputStream(uri)?.use { container.localCopies.store(key, file.name, it) }?.path
             }.getOrNull()
         }
-        container.library.recordOpen(
+        recentUri.value = container.library.recordOpen(
             RecentFile(
-                uri = route.uri,
+                uri = key,
                 name = file.name,
                 mime = file.mime,
                 family = file.family.name,

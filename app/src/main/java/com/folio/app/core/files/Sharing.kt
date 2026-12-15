@@ -133,10 +133,17 @@ object Sharing {
 
     private val TEXT_LIKE = setOf("application/json", "application/xml", "application/x-yaml", "application/yaml", "application/toml", "application/javascript", "application/x-sh")
 
-    /** Renames the original document through its provider. Private viewer copies are never renamed as a substitute. */
+    /**
+     * Renames the original document through its provider. Private viewer copies are never renamed as a substitute.
+     * The provider may move the file to a new URI and revoke the old grant; the new one is only temporary until Folio
+     * takes it, so a lasting grant is carried over here.
+     */
     fun renameFile(context: Context, uri: Uri, newName: String): Uri? {
         val clean = LocalCopies.safeName(newName)
         if (!UriAccess.canRename(context, uri)) return null
-        return runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, clean) }.getOrNull()
+        val lasting = UriAccess.isPersisted(context, uri)
+        val newUri = runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, clean) }.getOrNull()
+        if (newUri != null && newUri != uri && lasting) UriAccess.persist(context, newUri)
+        return newUri
     }
 }

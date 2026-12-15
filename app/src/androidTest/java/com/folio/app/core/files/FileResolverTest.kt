@@ -1,5 +1,6 @@
 package com.folio.app.core.files
 
+import org.junit.Assert.assertTrue
 import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,6 +17,17 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class FileResolverTest {
+    /** Android 12+ revokes access to a renamed single file in phone storage; a folder's access survives. */
+    @Test fun renameNeedsTheFolderOnlyWhereAndroidWouldRevokeAccess() {
+        val file = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2Fa.txt")
+        val inFolder = Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADownload/document/primary%3ADownload%2Fa.txt")
+        val download = Uri.parse("content://com.android.providers.downloads.documents/document/26")
+        assertTrue(UriAccess.renameNeedsFolder(file, sdk = 31))
+        assertFalse(UriAccess.renameNeedsFolder(file, sdk = 30))
+        assertFalse(UriAccess.renameNeedsFolder(inFolder, sdk = 35))
+        assertFalse(UriAccess.renameNeedsFolder(download, sdk = 35))
+    }
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val resolver = FileResolver(context)
 

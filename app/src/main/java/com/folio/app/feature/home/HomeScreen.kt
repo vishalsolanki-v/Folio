@@ -314,7 +314,10 @@ fun HomeScreen(
                         onPin = vm::setPinned,
                         onShare = ::share,
                         onRemove = ::remove,
-                        onRename = { fileToRename = it },
+                        onRename = {
+                            if (UriAccess.renameNeedsFolder(Uri.parse(it.uri))) scope.launch { snackbar.showSnackbar(UriAccess.RENAME_NEEDS_FOLDER) }
+                            else fileToRename = it
+                        },
                         selectionMode = selectionMode,
                         selected = row.uri in selected,
                         onSelect = ::toggleSelection,
@@ -506,7 +509,7 @@ private fun RecentRow(
                     IconAction(R.drawable.ic_more_vert, "More options for ${row.name}", { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         // Only files Folio keeps access to can be renamed; a storage that refuses says so in the dialog.
-                        if (row.persisted) {
+                        if (row.persisted || UriAccess.isInsideTree(Uri.parse(row.uri))) {
                             DropdownMenuItem(
                                 text = { Text("Rename") },
                                 leadingIcon = { Icon(painterResource(R.drawable.ic_rename), null) },

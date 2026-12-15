@@ -2,7 +2,9 @@ package com.folio.app.core.data
 
 import android.os.Build
 import com.folio.app.core.files.LocalCopies
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -28,23 +30,45 @@ class Library(
 
     fun observeFolders(): Flow<List<PinnedFolder>> = folders.observeAll()
 
-    /** Records that [file] was just opened. Keeps its pinned state and any earlier copy or grant. */
-    suspend fun recordOpen(file: RecentFile) {
+    /**
+     * Records that [file] was just opened. Keeps its pinned state and any earlier copy or grant.
+     * Returns the URI of the row that now stands for it, which is another URI when [file] only has temporary access
+     * and the same file is already here with lasting access.
+     */
+    suspend fun recordOpen(file: RecentFile): String {
         val existing = recents.get(file.uri)
-        // One file can arrive under several URIs (e.g. two forms from the Downloads provider). Keep only the newest
-        // row; it inherits a pin. shortcut: matches on name + size + type, so two distinct identical-looking files share a row.
+        // One file can arrive under several URIs (e.g. two forms from the Downloads provider). Keep only one row; it
+        // inherits a pin. shortcut: matches on name + size + type, so two distinct identical-looking files share a row.
         val duplicates = if (file.sizeBytes >= 0) recents.sameFileOtherUri(file.uri, file.name, file.sizeBytes, file.mime) else emptyList()
-        duplicates.forEach { forget(it) }
+        // A lasting grant can't be taken again later, so it is never given up for a row that doesn't hold one.
+        val lasting = file.persisted || existing?.persisted == true
+        val keeper = if (lasting) null else duplicates.filter { it.persisted }.maxByOrNull { it.pinned }
+        if (keeper != null && existing == null) {
+            duplicates.filter { it != keeper }.forEach { forget(it) }
+            val copy = copies.move(file.uri, keeper.uri, keeper.name) // stands in if the original is ever deleted
+            recents.upsert(
+                keeper.copy(
+                    lastOpenedAt = clock(),
+                    pinned = file.pinned || duplicates.any { it.pinned },
+                    sourceApp = keeper.sourceApp ?: file.sourceApp,
+                    localCopyPath = copy?.path ?: keeper.localCopyPath,
+                ),
+            )
+            enforceLimits()
+            return keeper.uri
+        }
+        duplicates.filter { lasting || !it.persisted }.forEach { forget(it) }
         recents.upsert(
             file.copy(
                 lastOpenedAt = clock(),
                 pinned = existing?.pinned ?: (file.pinned || duplicates.any { it.pinned }),
                 sourceApp = file.sourceApp ?: existing?.sourceApp,
                 localCopyPath = file.localCopyPath ?: existing?.localCopyPath,
-                persisted = file.persisted || existing?.persisted == true,
+                persisted = lasting,
             ),
         )
         enforceLimits()
+        return file.uri
     }
 
     suspend fun setPinned(uri: String, pinned: Boolean) = recents.setPinned(uri, pinned)
@@ -62,8 +86,15 @@ class Library(
         uris.forEach { remove(it) }
     }
 
-    suspend fun rename(oldUri: String, newName: String, newUri: String? = null) {
-        recents.updateAfterRename(oldUri, newUri ?: oldUri, newName)
+    /** Follows a renamed file. [persisted]: Folio holds a lasting grant for [newUri] (see Sharing.renameFile). */
+    suspend fun rename(oldUri: String, newName: String, newUri: String, persisted: Boolean) {
+        if (oldUri == newUri) return recents.rename(oldUri, newName)
+        val old = recents.get(oldUri) ?: return
+        val copy = withContext(Dispatchers.IO) {
+            if (old.persisted) releasePermission(oldUri)
+            copies.move(oldUri, newUri, newName)
+        }
+        recents.moveTo(oldUri, newUri, newName, persisted, copy?.path)
     }
 
     /** "Clear recents and copies" in Settings. Folders stay. */

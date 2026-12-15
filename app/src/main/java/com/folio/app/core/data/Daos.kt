@@ -29,31 +29,22 @@ interface RecentDao {
     @Query("UPDATE recent SET name = :newName WHERE uri = :uri")
     suspend fun rename(uri: String, newName: String)
 
-    @Query("UPDATE recent SET name = :newName, uri = :newUri WHERE uri = :oldUri")
-    suspend fun updateUriAndName(oldUri: String, newUri: String, newName: String)
-
+    /** Moves a row to [newUri], merging it into any row already there. [persisted] is about [newUri], not the old one. */
     @Transaction
-    suspend fun updateAfterRename(oldUri: String, newUri: String, newName: String) {
-        if (oldUri == newUri) {
-            rename(oldUri, newName)
-            return
-        }
+    suspend fun moveTo(oldUri: String, newUri: String, newName: String, persisted: Boolean, localCopyPath: String?) {
         val previous = get(oldUri) ?: return
         val destination = get(newUri)
-        if (destination == null) {
-            updateUriAndName(oldUri, newUri, newName)
-        } else {
-            delete(oldUri)
-            upsert(
-                destination.copy(
-                    name = newName,
-                    pinned = destination.pinned || previous.pinned,
-                    sourceApp = destination.sourceApp ?: previous.sourceApp,
-                    localCopyPath = destination.localCopyPath ?: previous.localCopyPath,
-                    persisted = destination.persisted || previous.persisted,
-                ),
-            )
-        }
+        delete(oldUri)
+        upsert(
+            (destination ?: previous).copy(
+                uri = newUri,
+                name = newName,
+                pinned = previous.pinned || destination?.pinned == true,
+                sourceApp = destination?.sourceApp ?: previous.sourceApp,
+                localCopyPath = localCopyPath ?: destination?.localCopyPath,
+                persisted = persisted,
+            ),
+        )
     }
 
     /** Rows that look like the same file reached through another URI. */

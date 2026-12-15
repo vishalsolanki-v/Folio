@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import java.io.FileNotFoundException
 import java.io.InputStream
@@ -23,9 +24,18 @@ object UriAccess {
         }.getOrDefault(false)
     }
 
+    /**
+     * Since Android 12, renaming a single picked file in the phone's storage revokes every grant on it before a new one
+     * can be handed over (FileSystemProvider.renameDocument), so Folio would lock itself out. A folder's grant survives.
+     */
+    fun renameNeedsFolder(uri: Uri, sdk: Int = Build.VERSION.SDK_INT): Boolean =
+        sdk >= Build.VERSION_CODES.S && uri.authority == "com.android.externalstorage.documents" && !isInsideTree(uri)
+
+    const val RENAME_NEEDS_FOLDER = "Android would take away Folio's access. Add this file's folder to Folio, then rename it from there."
+
     /** Rename only where Folio can keep access after leaving the sender app. */
     fun canRename(context: Context, uri: Uri): Boolean =
-        supportsRename(context, uri) && canWrite(context, uri) && (isPersisted(context, uri) || isInsideTree(uri))
+        !renameNeedsFolder(uri) && supportsRename(context, uri) && canWrite(context, uri) && (isPersisted(context, uri) || isInsideTree(uri))
 
     /**
      * True when we hold a write grant for the source. Our own copies (FileProvider, file://) never count.

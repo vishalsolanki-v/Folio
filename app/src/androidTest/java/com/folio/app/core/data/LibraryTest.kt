@@ -56,13 +56,70 @@ class LibraryTest {
 
     @Test fun sameFileUnderAnotherUriReplacesOldRowAndKeepsPin() = runTest {
         val lib = library()
-        lib.recordOpen(recent("content://downloads/msf:24", persisted = true).copy(name = "Invoice.pdf"))
+        lib.recordOpen(recent("content://downloads/msf:24").copy(name = "Invoice.pdf"))
         lib.setPinned("content://downloads/msf:24", true)
-        lib.recordOpen(recent("content://downloads/raw:Invoice").copy(name = "Invoice.pdf"))
+        val kept = lib.recordOpen(recent("content://downloads/raw:Invoice", persisted = true).copy(name = "Invoice.pdf"))
         val rows = lib.observeRecents().first()
-        assertEquals(listOf("content://downloads/raw:Invoice"), rows.map { it.uri })
+        assertEquals("content://downloads/raw:Invoice", kept)
+        assertEquals(listOf(kept), rows.map { it.uri })
         assertTrue(rows.single().pinned)
-        assertEquals(listOf("content://downloads/msf:24"), released)
+    }
+
+    /** CORE-2: a file picked in Folio (lasting access) arrives again from WhatsApp (temporary access). */
+    @Test fun temporaryDuplicateKeepsTheRowWithLastingAccess() = runTest {
+        val lib = library()
+        val picked = "content://docs/document/7"
+        val shared = "content://whatsapp/item/1"
+        lib.recordOpen(recent(picked, persisted = true).copy(name = "Invoice.pdf"))
+        lib.setPinned(picked, true)
+        lib.recordOpen(recent("other"))
+        val copyPath = copies.store(shared, "Invoice.pdf", "x".byteInputStream())!!.path
+
+        val kept = lib.recordOpen(recent(shared, copy = copyPath).copy(name = "Invoice.pdf", sourceApp = "WhatsApp"))
+
+        val rows = lib.observeRecents().first()
+        assertEquals(picked, kept)
+        assertEquals(listOf(picked, "other"), rows.map { it.uri }) // and it moved to the top
+        assertTrue(rows.first().pinned)
+        assertTrue(rows.first().persisted)
+        assertTrue(released.isEmpty())
+        // The new private copy stands in if the picked original is ever deleted.
+        assertNull(copies.find(shared))
+        assertEquals(copies.find(picked)!!.path, rows.first().localCopyPath)
+    }
+
+    @Test fun renameMovesTheRowItsCopyAndItsAccess() = runTest {
+        val lib = library()
+        val copyPath = copies.store("old", "old.pdf", "x".byteInputStream())!!.path
+        lib.recordOpen(recent("old", persisted = true, copy = copyPath))
+        lib.setPinned("old", true)
+        lib.rename("old", "new.pdf", "new", persisted = true)
+        val row = lib.observeRecents().first().single()
+        assertEquals("new", row.uri)
+        assertEquals("new.pdf", row.name)
+        assertTrue(row.pinned)
+        assertTrue(row.persisted)
+        assertEquals(listOf("old"), released)
+        assertNull(copies.find("old"))
+        assertEquals("new.pdf", copies.find("new")!!.name)
+        assertEquals(copies.find("new")!!.path, row.localCopyPath)
+    }
+
+    @Test fun renameNeverClaimsAccessFolioDoesNotHold() = runTest {
+        val lib = library()
+        lib.recordOpen(recent("old", persisted = true))
+        lib.rename("old", "new.pdf", "new", persisted = false)
+        assertFalse(lib.observeRecents().first().single().persisted)
+    }
+
+    @Test fun renameUnderTheSameUriKeepsAccess() = runTest {
+        val lib = library()
+        lib.recordOpen(recent("same", persisted = true))
+        lib.rename("same", "new.pdf", "same", persisted = true)
+        val row = lib.observeRecents().first().single()
+        assertEquals("new.pdf", row.name)
+        assertTrue(row.persisted)
+        assertTrue(released.isEmpty())
     }
 
     @Test fun trimsOldestUnpinnedAndCleansUp() = runTest {

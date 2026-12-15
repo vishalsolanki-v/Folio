@@ -129,7 +129,8 @@ class HomeViewModel(private val library: Library, private val appContext: Contex
         }
         val actualName = withContext(Dispatchers.IO) { Sharing.displayName(context, newUri) }
             ?.takeIf { it.isNotBlank() } ?: LocalCopies.safeName(newName)
-        library.rename(row.uri, actualName, newUri.toString())
+        val persisted = withContext(Dispatchers.IO) { UriAccess.isPersisted(context, newUri) }
+        library.rename(row.uri, actualName, newUri.toString(), persisted)
         onResult(true)
     }
 

@@ -79,6 +79,16 @@ class LocalCopies(private val root: File) {
     fun find(key: String): File? =
         File(root, keyHash(key)).listFiles()?.firstOrNull { it.isFile && it.name != ".partial" }
 
+    /** Hands the copy kept for [fromKey] over to [toKey] as [name], replacing any copy there. Null if there is none. */
+    fun move(fromKey: String, toKey: String, name: String): File? {
+        val from = find(fromKey) ?: return null
+        val dir = File(root, keyHash(toKey)).apply { deleteRecursively() }
+        if (!from.parentFile!!.renameTo(dir)) return null
+        val moved = File(dir, from.name)
+        val renamed = File(dir, safeName(name))
+        return if (moved.renameTo(renamed)) renamed else moved
+    }
+
     /** Marks a copy as just used so eviction keeps it longer. */
     fun touch(key: String) {
         File(root, keyHash(key)).setLastModified(System.currentTimeMillis())

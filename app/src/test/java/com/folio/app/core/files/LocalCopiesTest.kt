@@ -28,6 +28,19 @@ class LocalCopiesTest {
         assertEquals(1, tmp.root.resolve(LocalCopies.keyHash("k")).listFiles()!!.size)
     }
 
+    @Test fun moveFollowsARenamedFile() {
+        val copies = LocalCopies(tmp.root)
+        copies.store("from", "a.txt", "new".byteInputStream())
+        copies.store("to", "stale.txt", "old".byteInputStream())
+        val moved = copies.move("from", "to", "b.txt")!!
+        assertEquals(moved, copies.find("to"))
+        assertEquals("b.txt", moved.name)
+        assertEquals("new", moved.readText())
+        assertNull(copies.find("from"))
+        assertNull(copies.move("missing", "to", "c.txt"))
+        assertEquals("new", copies.find("to")!!.readText()) // nothing to move: the existing copy stays
+    }
+
     @Test fun tooLargeIsNotKept() {
         val copies = LocalCopies(tmp.root)
         assertNull(copies.store("big", "big.bin", ByteArray(100).inputStream(), maxBytes = 50))

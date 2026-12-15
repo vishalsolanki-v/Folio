@@ -35,6 +35,7 @@ import com.folio.app.core.designsystem.Spacing
 import com.folio.app.core.designsystem.components.FilterChipsRow
 import com.folio.app.core.designsystem.components.FolioBottomSheet
 import com.folio.app.core.designsystem.components.SheetRow
+import com.folio.app.core.files.UriAccess
 import com.folio.app.core.model.FileFamily
 import com.folio.app.core.model.FormatInfo
 import com.folio.app.core.model.OpenedFile
@@ -73,6 +74,8 @@ internal fun MoreSheet(
         SheetRow(R.drawable.ic_open_in_new, "Open with another app", { onDismiss(); onOpenWith() })
         if (canRename && onRename != null) {
             SheetRow(R.drawable.ic_rename, "Rename", { onDismiss(); onRename() })
+        } else if (UriAccess.renameNeedsFolder(file.uri)) {
+            SheetRow(R.drawable.ic_rename, "Rename", {}, supporting = UriAccess.RENAME_NEEDS_FOLDER, enabled = false)
         }
         if (canPrint) SheetRow(R.drawable.ic_print, "Print or save as PDF", { onDismiss(); onPrint() })
         toggles.forEach { (label, on) ->
