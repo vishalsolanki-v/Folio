@@ -160,6 +160,7 @@ private sealed interface PdfLoad {
 }
 
 private const val MAX_ZOOM = 4f
+private const val MEASURE_AHEAD = 12 // pages each way
 private const val MAX_RENDER_WIDTH = 4096
 internal const val MAX_RENDER_PIXELS = 8_000_000 // ~32 MB per page bitmap; zoomed pages above this get slightly soft
 
@@ -224,11 +225,6 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
             state.pageLabelResting = !scrolling && services?.isEnabled != true
         }
     }
-    LaunchedEffect(state.jumpToPage) {
-        state.jumpToPage?.let { listState.scrollToItem(it.coerceIn(0, handle.pages.lastIndex)) }
-        state.jumpToPage = null
-    }
-
     // On unless turned off: printed margins only make the text smaller on a phone.
     LaunchedEffect(Unit) { if (PdfViewer.TRIM !in state.toggles) state.toggles[PdfViewer.TRIM] = true }
     val trim = state.toggles[PdfViewer.TRIM] != false
@@ -239,13 +235,23 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
     LaunchedEffect(handle, trim) {
         if (trim && documentCrop == null) documentCrop = runCatching { handle.documentCrop() }.onFailure { if (it is CancellationException) throw it }.getOrDefault(PageCrop.Full)
     }
-    // Measure ahead, outwards from the page on screen, so pages already have their height when they scroll into view.
+    suspend fun measure(page: Int) { if (trim && page !in pageCrops) pageCrops[page] = handle.ownCrop(page) }
+    // Measure the pages around the one on screen, nearest first, so they have their height before they scroll into view.
     LaunchedEffect(handle, trim, documentCrop != null) {
         if (!trim || documentCrop == null) return@LaunchedEffect
-        val start = listState.firstVisibleItemIndex
-        for (page in handle.pages.indices.sortedBy { abs(it - start) }) if (page !in pageCrops) pageCrops[page] = handle.ownCrop(page)
+        snapshotFlow { listState.firstVisibleItemIndex }.collectLatest { start ->
+            (start - MEASURE_AHEAD..start + MEASURE_AHEAD).filter { it in handle.pages.indices }.sortedBy { abs(it - start) }.forEach { measure(it) }
+        }
     }
     fun cropOf(page: Int): PageCrop = documentCrop?.takeIf { trim }?.let { all -> pageCrops[page]?.within(all) ?: all } ?: PageCrop.Full
+    LaunchedEffect(state.jumpToPage) {
+        state.jumpToPage?.coerceIn(0, handle.pages.lastIndex)?.let { page ->
+            measure(page)
+            listState.scrollToItem(page)
+        }
+        state.jumpToPage = null
+    }
+
     if (trim && documentCrop == null) {
         LoadingSkeleton(modifier) // a few thumbnail renders; avoids showing pages that then jump to a new size
         return
@@ -260,6 +266,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
 
         LaunchedEffect(current) {
             val match = current ?: return@LaunchedEffect
+            measure(match.page) // its height decides where the hit is
             val crop = cropOf(match.page)
             val pageHeight = pageWidthPx / handle.pages[match.page].aspect(crop)
             val top = ((match.rects.minOfOrNull { it.top } ?: 0f) - crop.top) / crop.height

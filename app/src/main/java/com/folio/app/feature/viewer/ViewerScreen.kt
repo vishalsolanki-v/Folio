@@ -181,6 +181,7 @@ private fun ReadyViewer(
                 }
             },
             onOpenWith = actions.openWithAnotherApp,
+            onGoToPage = ({ pageDialog = true }).takeIf { state.pageLabel != null },
             // file.uri, not currentUri: when the original is gone this is the private copy that can still be read.
             onExamPhoto = ({ onExamPhoto(file.uri.toString()) }).takeIf { file.family == FileFamily.IMAGE && file.mime != "image/svg+xml" },
             onRename = { renameDialog = true },

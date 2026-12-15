@@ -53,6 +53,7 @@ internal fun MoreSheet(
     onShare: () -> Unit,
     onOpenInBrowser: (() -> Unit)?,
     onOpenWith: () -> Unit,
+    onGoToPage: (() -> Unit)? = null,
     onExamPhoto: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onPrint: () -> Unit,
@@ -64,6 +65,7 @@ internal fun MoreSheet(
 ) {
     FolioBottomSheet(onDismiss = onDismiss, title = file.name) {
         SheetRow(R.drawable.ic_share, "Share", { onDismiss(); onShare() })
+        onGoToPage?.let { SheetRow(R.drawable.ic_description, "Go to page", { onDismiss(); it() }) }
         onOpenInBrowser?.let {
             // Unlike Folio's own viewer, the browser runs a page's scripts and fetches what it links to.
             val web = file.mime == "text/html" || file.mime == "application/xhtml+xml" || file.mime == "image/svg+xml"
