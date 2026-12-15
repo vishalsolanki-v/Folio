@@ -95,6 +95,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the released app, so testing (and the instrumented tests, which clear Recents) never
+            // touches a real install or its data.
+            applicationIdSuffix = ".debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug").takeIf { debugSignedRelease }
             isMinifyEnabled = true

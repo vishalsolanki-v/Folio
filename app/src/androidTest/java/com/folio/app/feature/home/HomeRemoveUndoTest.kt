@@ -36,6 +36,7 @@ class HomeRemoveUndoTest {
         library.recordOpen(row("alpha.pdf"))
         library.recordOpen(row("beta.pdf"))
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("alpha.pdf").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @After fun tearDown() {
@@ -58,7 +59,8 @@ class HomeRemoveUndoTest {
 
     @Test fun removalCommitsWhenSnackbarTimesOut() {
         compose.onNodeWithText("alpha.pdf").performTouchInput { swipeLeft() }
-        compose.waitUntil(15_000) { uris() == setOf("beta.pdf") }
+        // The 10 s snackbar runs on the test clock, which a busy phone steps through slower than real time.
+        compose.waitUntil(45_000) { uris() == setOf("beta.pdf") }
         compose.onAllNodesWithText("alpha.pdf").assertCountEquals(0)
     }
 
