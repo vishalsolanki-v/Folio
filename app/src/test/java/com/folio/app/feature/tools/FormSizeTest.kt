@@ -17,6 +17,7 @@ class FormSizeTest {
         for (bad in listOf(
             good.copy(width = ""), good.copy(height = "0"), good.copy(width = "9000"), good.copy(maxKb = ""),
             good.copy(minKb = "60"), good.copy(maxKb = "99999"), good.copy(minKb = "50", maxKb = "50"),
+            good.copy(minKb = "99", maxKb = "100"), // no size is inside this for both meanings of KB
         )) {
             assertNull("$bad", bad.size())
             assertNotNull("$bad", bad.problem())

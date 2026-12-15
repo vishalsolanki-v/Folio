@@ -19,6 +19,7 @@ data class FormFields(val width: String, val height: String, val minKb: String, 
             v.width !in SIDE || v.height !in SIDE -> "Enter a width and height between ${SIDE.first} and ${SIDE.last} px."
             v.maxKb !in 1..MAX_KB -> "Enter the largest size the form allows, up to $MAX_KB KB."
             v.minKb >= v.maxKb -> "The smallest size must be less than the largest."
+            v.range.minBytes > v.range.maxBytes -> "The smallest and largest sizes are too close together."
             else -> null
         }
     }

@@ -69,6 +69,7 @@ class ExamPhotoViewModel(private val container: AppContainer, private val handle
     val state: StateFlow<ExamPhotoState> = _state
     private var originalName = ""
     private var loadJob: Job? = null
+    private var rotateJob: Job? = null
 
     init {
         (handle.get<String>(URI) ?: handle.toRoute<ExamPhoto>().uri)?.let { load(Uri.parse(it), handle[TURNS] ?: 0) }
@@ -108,8 +109,12 @@ class ExamPhotoViewModel(private val container: AppContainer, private val handle
 
     fun rotate() {
         val picture = _state.value.picture ?: return
-        viewModelScope.launch {
-            val turned = withContext(Dispatchers.Default) { Pictures.rotated(picture) }
+        if (rotateJob?.isActive == true) return // a second tap would turn the same picture, not the turned one
+        rotateJob = viewModelScope.launch {
+            val turned = withContext(Dispatchers.Default) {
+                try { Pictures.rotated(picture) } catch (_: OutOfMemoryError) { null }
+            } ?: return@launch
+            if (_state.value.picture !== picture) return@launch // another picture was chosen meanwhile
             handle[TURNS] = ((handle.get<Int>(TURNS) ?: 0) + 1) % 4
             setFrame(CropFrame())
             _state.update { it.copy(picture = turned) }
@@ -157,8 +162,13 @@ class ExamPhotoViewModel(private val container: AppContainer, private val handle
         loadJob = viewModelScope.launch {
             _state.update { it.copy(picture = null, loading = true) }
             val context = container.context
-            var picture = Pictures.load(context, uri)
-            repeat(turns) { picture = picture?.let { p -> withContext(Dispatchers.Default) { Pictures.rotated(p) } } }
+            val picture = try {
+                var loaded = Pictures.load(context, uri)
+                repeat(turns) { loaded = loaded?.let { p -> withContext(Dispatchers.Default) { Pictures.rotated(p) } } }
+                loaded
+            } catch (_: OutOfMemoryError) {
+                null
+            }
             originalName = withContext(Dispatchers.IO) { Sharing.displayName(context, uri) } ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
             _state.update {
                 it.copy(picture = picture, loading = false, message = if (picture == null) "Folio couldn't read that picture." else it.message)
