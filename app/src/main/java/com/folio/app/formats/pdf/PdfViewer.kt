@@ -4,8 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.print.PrintDocumentAdapter
 import android.util.LruCache
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -47,6 +47,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,7 +65,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -74,6 +74,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.folio.app.R
 import com.folio.app.core.designsystem.LocalFolioDark
@@ -90,8 +92,11 @@ import com.folio.app.core.viewer.ViewerState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** PDF through PDFium (plan M9): continuous pages, pinch zoom with sharp re-render, search with highlights, passwords. */
@@ -99,6 +104,9 @@ object PdfViewer : FormatViewer {
     override val families = setOf(FileFamily.PDF)
     override val supportsSearch = true
     override val supportsPaper = true
+    const val TRIM = "Trim margins"
+
+    override fun toggles(file: OpenedFile) = listOf(TRIM)
 
     override fun printJob(context: Context, file: OpenedFile): PrintDocumentAdapter = PdfPrintAdapter(context, file.uri, file.name)
 
@@ -206,10 +214,41 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
         }
     }
     LaunchedEffect(centerPage, handle) { state.pageLabel = "${centerPage + 1} / ${handle.pages.size}" }
-    DisposableEffect(Unit) { onDispose { state.pageLabel = null } }
+    DisposableEffect(Unit) { onDispose { state.pageLabel = null; state.pageLabelResting = false } }
+    // The page pill covers text, so it steps aside when scrolling stops. It stays for TalkBack and other services.
+    val context = LocalContext.current
+    LaunchedEffect(listState) {
+        val services = context.getSystemService(AccessibilityManager::class.java)
+        snapshotFlow { listState.isScrollInProgress }.collectLatest { scrolling ->
+            if (!scrolling) delay(2_000)
+            state.pageLabelResting = !scrolling && services?.isEnabled != true
+        }
+    }
     LaunchedEffect(state.jumpToPage) {
         state.jumpToPage?.let { listState.scrollToItem(it.coerceIn(0, handle.pages.lastIndex)) }
         state.jumpToPage = null
+    }
+
+    // On unless turned off: printed margins only make the text smaller on a phone.
+    LaunchedEffect(Unit) { if (PdfViewer.TRIM !in state.toggles) state.toggles[PdfViewer.TRIM] = true }
+    val trim = state.toggles[PdfViewer.TRIM] != false
+    var documentCrop by remember(handle) { mutableStateOf<PageCrop?>(null) }
+    // Each page's own content area: as tall as its content, and wider than the document's trim if it needs to be, so
+    // nothing is ever cut off.
+    val pageCrops = remember(handle) { mutableStateMapOf<Int, PageCrop>() }
+    LaunchedEffect(handle, trim) {
+        if (trim && documentCrop == null) documentCrop = runCatching { handle.documentCrop() }.onFailure { if (it is CancellationException) throw it }.getOrDefault(PageCrop.Full)
+    }
+    // Measure ahead, outwards from the page on screen, so pages already have their height when they scroll into view.
+    LaunchedEffect(handle, trim, documentCrop != null) {
+        if (!trim || documentCrop == null) return@LaunchedEffect
+        val start = listState.firstVisibleItemIndex
+        for (page in handle.pages.indices.sortedBy { abs(it - start) }) if (page !in pageCrops) pageCrops[page] = handle.ownCrop(page)
+    }
+    fun cropOf(page: Int): PageCrop = documentCrop?.takeIf { trim }?.let { all -> pageCrops[page]?.within(all) ?: all } ?: PageCrop.Full
+    if (trim && documentCrop == null) {
+        LoadingSkeleton(modifier) // a few thumbnail renders; avoids showing pages that then jump to a new size
+        return
     }
 
     BoxWithConstraints(modifier.clipToBounds().background(backdrop)) {
@@ -221,8 +260,9 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
 
         LaunchedEffect(current) {
             val match = current ?: return@LaunchedEffect
-            val pageHeight = pageWidthPx / handle.pages[match.page].aspect
-            val top = match.rects.minOfOrNull { it.top } ?: 0f
+            val crop = cropOf(match.page)
+            val pageHeight = pageWidthPx / handle.pages[match.page].aspect(crop)
+            val top = ((match.rects.minOfOrNull { it.top } ?: 0f) - crop.top) / crop.height
             listState.scrollToItem(match.page, (top * pageHeight - viewportHeight / 3f).toInt().coerceAtLeast(0))
         }
 
@@ -258,6 +298,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
                     handle = handle,
                     index = index,
                     size = size,
+                    crop = cropOf(index),
                     baseWidthPx = pageWidthPx,
                     renderZoom = renderZoom,
                     cache = cache,
@@ -277,6 +318,7 @@ private fun PdfPage(
     handle: PdfDocumentHandle,
     index: Int,
     size: PageSize,
+    crop: PageCrop,
     baseWidthPx: Int,
     renderZoom: Float,
     cache: LruCache<Long, Bitmap>,
@@ -286,7 +328,8 @@ private fun PdfPage(
     current: PdfMatch?,
     accent: Color,
 ) {
-    val targetWidth = renderWidth(baseWidthPx, renderZoom, size)
+    // The bitmap is always the whole page; a trimmed page needs a wider one to stay as sharp.
+    val targetWidth = renderWidth((baseWidthPx / crop.width).toInt(), renderZoom, size)
     val cacheKey = index.toLong() shl 32 or targetWidth.toLong()
     // Keep showing the last bitmap (e.g. the 1x one) until a sharper one for the new zoom is ready.
     var bitmap by remember(handle, index) { mutableStateOf<Bitmap?>(null) }
@@ -303,19 +346,31 @@ private fun PdfPage(
     Box(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(size.aspect)
+            .aspectRatio(size.aspect(crop))
+            .clipToBounds()
             .background(placeholder)
             .semantics { contentDescription = "Page ${index + 1}" },
     ) {
         bitmap?.let {
-            Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds, colorFilter = filter, modifier = Modifier.fillMaxSize())
+            val image = remember(it) { it.asImageBitmap() }
+            Canvas(Modifier.fillMaxSize()) {
+                val scale = Size(this.size.width / crop.width, this.size.height / crop.height)
+                drawImage(
+                    image,
+                    dstOffset = IntOffset((-crop.left * scale.width).roundToInt(), (-crop.top * scale.height).roundToInt()),
+                    dstSize = IntSize(scale.width.roundToInt(), scale.height.roundToInt()),
+                    colorFilter = filter,
+                )
+            }
         }
         if (pageMatches.isNotEmpty()) {
             Canvas(Modifier.fillMaxSize()) {
                 pageMatches.forEach { match ->
                     val color = accent.copy(alpha = if (match === current) 0.45f else 0.2f)
                     match.rects.forEach { r ->
-                        drawRect(color, Offset(r.left * this.size.width, r.top * this.size.height), Size(r.width() * this.size.width, r.height() * this.size.height))
+                        val w = this.size.width / crop.width
+                        val h = this.size.height / crop.height
+                        drawRect(color, Offset((r.left - crop.left) * w, (r.top - crop.top) * h), Size(r.width() * w, r.height() * h))
                     }
                 }
             }

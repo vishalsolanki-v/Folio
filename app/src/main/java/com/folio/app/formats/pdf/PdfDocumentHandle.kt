@@ -9,6 +9,7 @@ import android.os.ParcelFileDescriptor
 import io.legere.pdfiumandroid.PdfDocument
 import io.legere.pdfiumandroid.PdfiumCore
 import io.legere.pdfiumandroid.api.PdfPasswordException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +23,7 @@ import java.security.MessageDigest
 /** The page size in PDF points (1/72 inch), after the page's own rotation. */
 data class PageSize(val width: Int, val height: Int) {
     val aspect: Float get() = width.toFloat() / height.coerceAtLeast(1)
+    fun aspect(crop: PageCrop): Float = aspect * crop.width / crop.height
 }
 
 /** One search hit. [rects] are fractions (0..1) of the page box, so they scale with any render size. */
@@ -43,6 +45,8 @@ class PdfDocumentHandle private constructor(
         @OptIn(ExperimentalCoroutinesApi::class)
         private val pdfium = Dispatchers.IO.limitedParallelism(1)
         private val core by lazy { PdfiumCore() }
+        private const val PROBE_WIDTH = 320
+        private const val PROBED_PAGES = 5
 
         /** Opens [uri]. Throws [NeedsPassword] for encrypted files (and wrong passwords), anything else = damaged/unreadable. */
         suspend fun open(context: Context, uri: Uri, password: String?): PdfDocumentHandle = withContext(pdfium) {
@@ -88,6 +92,34 @@ class PdfDocumentHandle private constructor(
         // true = draw annotations (form fields, highlights) too
         doc.openPage(index)!!.use { page -> page.renderPageBitmap(bitmap, 0, 0, widthPx, heightPx, true, false) }
         bitmap
+    }
+
+    /** Where page [index] has content, from a thumbnail-size render; null when the page is blank. */
+    suspend fun contentCrop(index: Int): PageCrop? {
+        val probe = render(index, PROBE_WIDTH)
+        return withContext(Dispatchers.Default) {
+            val pixels = IntArray(probe.width * probe.height)
+            probe.getPixels(pixels, 0, probe.width, 0, 0, probe.width, probe.height)
+            val crop = PageCrop.ofContent(pixels, probe.width, probe.height)
+            probe.recycle()
+            crop
+        }
+    }
+
+    /** [contentCrop] for showing page [index]: a short strip when it's blank, the whole page when it can't be measured. */
+    suspend fun ownCrop(index: Int): PageCrop = try {
+        contentCrop(index) ?: PageCrop.Blank
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        PageCrop.Full
+    }
+
+    /** One trim for the whole document, from a few pages spread over it, so pages keep the same scale. */
+    suspend fun documentCrop(): PageCrop {
+        val step = (pages.size - 1).toFloat() / (PROBED_PAGES - 1)
+        val sample = if (pages.size <= PROBED_PAGES) pages.indices.toList() else List(PROBED_PAGES) { (it * step).toInt() }
+        return sample.mapNotNull { contentCrop(it) }.reduceOrNull(PageCrop::union) ?: PageCrop.Full
     }
 
     suspend fun info(): Map<String, String> = withContext(pdfium) {

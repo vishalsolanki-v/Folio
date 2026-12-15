@@ -204,7 +204,7 @@ private fun BoxScope.ViewerPills(
 ) {
     val label = state.pageLabel
     val pillModifier = Modifier.navigationBarsPadding().padding(Spacing.lg)
-    AnimatedVisibility(!state.immersive && label != null, Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(!state.immersive && label != null && !state.pageLabelResting, Modifier.align(Alignment.BottomStart), enter = fadeIn(), exit = fadeOut()) {
         FloatingPill(label.orEmpty(), onPage, pillModifier)
     }
     AnimatedVisibility(!state.immersive && canEdit, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {

@@ -27,6 +27,8 @@ class ViewerState(paper: Paper = Paper.Auto) {
     var paper by mutableStateOf(paper)
     /** "4 / 28" for paged formats, else null (no page pill). */
     var pageLabel by mutableStateOf<String?>(null)
+    /** The page pill may hide: nothing is scrolling and it would only cover the page. */
+    var pageLabelResting by mutableStateOf(false)
     /** Set by the page dialog (0-based); the viewer consumes it and sets it back to null. */
     var jumpToPage by mutableStateOf<Int?>(null)
     var immersive by mutableStateOf(false)
