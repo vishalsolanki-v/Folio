@@ -111,11 +111,15 @@ private data class Hit(val slide: Int, val shape: Int)
 @Composable
 private fun Deck(deck: Deck, media: MediaSource, state: ViewerState, onTap: () -> Unit, modifier: Modifier) {
     val outline = state.toggles[SlidesViewer.OUTLINE] == true
-    val pager = rememberPagerState { deck.slides.size }
-    val list = rememberLazyListState()
+    val start = state.page.coerceIn(deck.slides.indices)
+    val pager = rememberPagerState(initialPage = start) { deck.slides.size }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = start)
     val current = if (outline) list.firstVisibleItemIndex else pager.currentPage
 
-    LaunchedEffect(current, deck) { state.pageLabel = "${current + 1} / ${deck.slides.size}" }
+    LaunchedEffect(current, deck) {
+        state.page = current
+        state.pageLabel = "${current + 1} / ${deck.slides.size}"
+    }
     DisposableEffect(Unit) { onDispose { state.pageLabel = null } }
     LaunchedEffect(state.jumpToPage) {
         val page = state.jumpToPage ?: return@LaunchedEffect

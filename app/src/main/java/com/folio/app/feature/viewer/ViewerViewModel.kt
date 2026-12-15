@@ -3,12 +3,15 @@ package com.folio.app.feature.viewer
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.folio.app.AppContainer
+import com.folio.app.core.data.Bookmark
 import com.folio.app.core.data.RecentFile
+import com.folio.app.core.files.FileKey
 import com.folio.app.core.files.LocalCopies
 import com.folio.app.core.files.Sharing
 import com.folio.app.core.files.UriAccess
@@ -19,12 +22,19 @@ import com.folio.app.core.viewer.FormatViewer
 import com.folio.app.core.viewer.ViewerState
 import com.folio.app.navigation.Viewer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,11 +82,57 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** Stands for this file's content (FileKey); null until known, or when the file can't have bookmarks. */
+    private val fileKey = MutableStateFlow<String?>(null)
+    val canBookmark: StateFlow<Boolean> = fileKey.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** The place in the database as far as this screen knows; only a change from it is written. */
+    private var savedPage = 0
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val bookmarks: StateFlow<List<Bookmark>> = fileKey.flatMapLatest { key -> if (key == null) flowOf(emptyList()) else container.reading.bookmarks(key) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Whether "Open as text" can be offered (only once a text viewer exists). */
     val canOpenAsText: Boolean get() = !route.asText && container.viewerRegistry.hasViewerFor(FileFamily.TEXT)
 
     init {
         viewModelScope.launch { open() }
+        viewModelScope.launch {
+            val key = fileKey.filterNotNull().first()
+            if (route.record) snapshotFlow { viewerState.page }.collectLatest { page ->
+                delay(1_000) // not every page of a quick scroll
+                if (page == savedPage) return@collectLatest
+                savedPage = page
+                container.reading.setLastPage(key, page)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        val key = fileKey.value
+        // Only a change: an older screen of the same file, closed later, must not put its own place back.
+        if (key != null && route.record && viewerState.page != savedPage) container.reading.keepLastPage(key, viewerState.page)
+    }
+
+    /** Returns the removed bookmark, or null after adding one. */
+    suspend fun toggleBookmark(page: Int): Bookmark? = fileKey.value?.let { container.reading.toggleBookmark(it, page) }
+    fun nameBookmark(bookmark: Bookmark, name: String) = withKey { container.reading.nameBookmark(it, bookmark.page, name) }
+    fun removeBookmark(bookmark: Bookmark) = withKey { container.reading.removeBookmark(it, bookmark.page) }
+    fun restoreBookmark(bookmark: Bookmark) = withKey { container.reading.restoreBookmark(bookmark) }
+
+    private fun withKey(action: suspend (String) -> Unit) {
+        val key = fileKey.value ?: return
+        viewModelScope.launch { action(key) }
+    }
+
+    /** Files with pages open where they were left. Read before the content shows, so it doesn't jump. */
+    private suspend fun findPlace(file: OpenedFile) {
+        if (file.family != FileFamily.PDF && file.family != FileFamily.SLIDES) return
+        val key = withContext(Dispatchers.IO) { FileKey.of(container.context, file.uri) } ?: return
+        val page = if (route.record) container.reading.lastPage(key) ?: 0 else 0
+        viewerState.resumed = page > 0
+        viewerState.page = page
+        savedPage = page
+        fileKey.value = key
     }
 
     private suspend fun open() {
@@ -96,6 +152,7 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
         val (resolved, fromCopy) = found
         val file = if (route.asText) resolved.copy(family = FileFamily.TEXT) else resolved
         _canRename.value = withContext(Dispatchers.IO) { UriAccess.canRename(container.context, file.uri) }
+        findPlace(file)
         _state.value = ViewerUiState.Ready(file, container.viewerRegistry.forFile(file))
         if (route.record) record(file, fromCopy)
     }

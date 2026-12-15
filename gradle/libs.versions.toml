@@ -52,6 +52,7 @@ espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref =
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 pdfium = { module = "io.legere:pdfiumandroid", version.ref = "pdfium" }
+pdfium-core = { module = "io.legere:pdfiumandroid-core", version.ref = "pdfium" }
 mammoth = { module = "org.zwobble.mammoth:mammoth", version.ref = "mammoth" }
 sora-bom = { module = "io.github.Rosemoe.sora-editor:bom", version.ref = "sora" }
 sora-editor = { module = "io.github.Rosemoe.sora-editor:editor" }

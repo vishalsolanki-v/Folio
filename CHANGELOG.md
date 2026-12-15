@@ -16,6 +16,10 @@ What changed in each Folio release. The newest is at the top. Each entry is also
   you drag them. A4, Letter or the picture's own shape, with no margin unless you want one.
 - **PDF to pictures** (Home → Tools, or the More menu of a PDF): save all pages or some ("1-3, 7") as JPG or PNG, at 150
   or 300 dpi, into Pictures/Folio.
+- **Bookmarks in PDFs**: tap the bookmark button to mark a page, and name, open or remove your marks from the list. A
+  book's own chapters are listed next to them. Bookmarks belong to the file's content, so they stay when you rename or
+  move it, or get it again.
+- **PDFs and slides open where you left off**, with a button back to page 1.
 - **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. With more space, bigger files from
   WhatsApp or email stay in Recents too.
 

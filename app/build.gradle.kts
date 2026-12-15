@@ -175,6 +175,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.pdfium)
+    implementation(libs.pdfium.core) // already part of the library above; needed by name for PdfInternals
     implementation(libs.mammoth)
     implementation(platform(libs.sora.bom))
     implementation(libs.sora.editor)

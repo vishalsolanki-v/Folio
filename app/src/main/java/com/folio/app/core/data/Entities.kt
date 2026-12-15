@@ -27,3 +27,20 @@ data class PinnedFolder(
     val name: String,
     val addedAt: Long,
 )
+
+/** A page the user marked. [fileKey] is a FileKey; [page] counts from 0; [label] is empty until they name it. */
+@Entity(tableName = "bookmark", primaryKeys = ["fileKey", "page"])
+data class Bookmark(
+    val fileKey: String,
+    val page: Int,
+    val label: String,
+    val addedAt: Long,
+)
+
+/** Where a document was left. The first page has no row. */
+@Entity(tableName = "reading")
+data class ReadingPlace(
+    @PrimaryKey val fileKey: String,
+    val page: Int,
+    val updatedAt: Long,
+)

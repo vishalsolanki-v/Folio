@@ -58,7 +58,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
     val container = appContainer()
-    val vm: SettingsViewModel = viewModel { SettingsViewModel(container.settings, container.library, container.localCopies) }
+    val vm: SettingsViewModel = viewModel { SettingsViewModel(container.settings, container.library, container.localCopies, container.reading) }
     val settings by vm.settings.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { FolioTopBar("Settings", onBack = onBack) }) { padding ->
@@ -136,7 +136,7 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
     if (confirmClear) {
         ConfirmDialog(
             title = "Clear recents and copies?",
-            text = "Your Recents list and Folio's private copies will be removed. Your original files and added folders stay as they are.",
+            text = "Your Recents list, Folio's private copies and the pages you stopped at will be removed. Your original files, bookmarks and added folders stay as they are.",
             confirmLabel = "Clear",
             onConfirm = { confirmClear = false; vm.clearRecents() },
             dismissLabel = "Cancel",

@@ -104,6 +104,7 @@ object PdfViewer : FormatViewer {
     override val families = setOf(FileFamily.PDF)
     override val supportsSearch = true
     override val supportsPaper = true
+    override val supportsBookmarks = true
     const val TRIM = "Trim margins"
 
     override fun toggles(file: OpenedFile) = listOf(TRIM)
@@ -142,7 +143,10 @@ object PdfViewer : FormatViewer {
             }
             is PdfLoad.Ready -> {
                 DisposableEffect(l.handle) { onDispose { l.handle.close() } }
-                LaunchedEffect(l.handle) { state.infoExtras = l.handle.info() }
+                LaunchedEffect(l.handle) {
+                    state.infoExtras = l.handle.info()
+                    state.contents = l.handle.contents()
+                }
                 PdfPages(l.handle, state, onTap, modifier)
             }
         }
@@ -170,7 +174,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
     val placeholder = if (filter == null) Color.White else paper.colors(dark).background
     val backdrop = if (dark) Color(0xFF0F0F0E) else Color(0xFFF3F1EC)
     val accent = MaterialTheme.colorScheme.tertiary
-    val listState = rememberLazyListState()
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = state.page.coerceIn(handle.pages.indices))
     val cache = remember(handle) {
         object : LruCache<Long, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
             override fun sizeOf(key: Long, value: Bitmap) = value.byteCount
@@ -205,13 +209,14 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
     // Page pill: the page under the top quarter of the screen (so a page you just jumped to counts).
     val centerPage by remember(listState) {
         derivedStateOf {
+            // A page that starts at the top is the one jumped to, however short it is.
+            if (listState.firstVisibleItemScrollOffset <= 8) return@derivedStateOf listState.firstVisibleItemIndex
             val info = listState.layoutInfo
             val middle = info.viewportStartOffset + (info.viewportEndOffset - info.viewportStartOffset) / 4
             info.visibleItemsInfo.firstOrNull { it.offset <= middle && it.offset + it.size >= middle }?.index
                 ?: listState.firstVisibleItemIndex
         }
     }
-    LaunchedEffect(centerPage, handle) { state.pageLabel = "${centerPage + 1} / ${handle.pages.size}" }
     DisposableEffect(Unit) { onDispose { state.pageLabel = null; state.pageLabelResting = false } }
     // The page pill covers text, so it steps aside when scrolling stops. It stays for TalkBack and other services.
     val context = LocalContext.current
@@ -232,6 +237,12 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
     LaunchedEffect(handle, trim) {
         if (trim && documentCrop == null) documentCrop = runCatching { handle.documentCrop() }.onFailure { if (it is CancellationException) throw it }.getOrDefault(PageCrop.Full)
     }
+    val shown = !trim || documentCrop != null // false while only the skeleton is on screen
+    LaunchedEffect(centerPage, handle, shown) {
+        if (!shown) return@LaunchedEffect
+        state.page = centerPage
+        state.pageLabel = "${centerPage + 1} / ${handle.pages.size}"
+    }
     suspend fun measure(page: Int) { if (trim && page !in pageCrops) pageCrops[page] = handle.ownCrop(page) }
     // Measure the pages around the one on screen, nearest first, so they have their height before they scroll into view.
     LaunchedEffect(handle, trim, documentCrop != null) {
@@ -249,7 +260,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
         state.jumpToPage = null
     }
 
-    if (trim && documentCrop == null) {
+    if (!shown) {
         LoadingSkeleton(modifier) // a few thumbnail renders; avoids showing pages that then jump to a new size
         return
     }

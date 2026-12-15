@@ -2,6 +2,7 @@ package com.folio.app.feature.viewer
 
 import android.app.Activity
 import android.print.PrintManager
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -16,6 +17,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -24,6 +29,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
@@ -59,7 +67,7 @@ import com.folio.app.core.viewer.ViewerActions
 import com.folio.app.core.viewer.ViewerState
 import com.folio.app.navigation.Viewer
 
-private enum class ViewerSheet { More, Info }
+private enum class ViewerSheet { More, Info, Bookmarks }
 
 /** One screen for every format (plan §2.3): top bar or find bar, the format's content, page and edit pills, sheets. */
 @Composable
@@ -104,6 +112,19 @@ private fun ReadyViewer(
     val canRename by vm.canRename.collectAsStateWithLifecycle()
     val renameError by vm.renameError.collectAsStateWithLifecycle()
     val renameCompleted by vm.renameCompleted.collectAsStateWithLifecycle()
+    val bookmarks by vm.bookmarks.collectAsStateWithLifecycle()
+    val keyKnown by vm.canBookmark.collectAsStateWithLifecycle()
+    val canBookmark = keyKnown && viewer.supportsBookmarks && state.pageLabel != null
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    // Offered for a while after a document opened where it was left.
+    var startOver by rememberSaveable { mutableStateOf(state.resumed) }
+    LaunchedEffect(startOver, state.pageLabel != null) {
+        val services = context.getSystemService(AccessibilityManager::class.java)
+        if (!startOver || state.pageLabel == null || services?.isEnabled == true) return@LaunchedEffect
+        delay(6_000)
+        startOver = false
+    }
     var finding by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<ViewerSheet?>(null) }
     var pageDialog by rememberSaveable { mutableStateOf(false) }
@@ -118,6 +139,17 @@ private fun ReadyViewer(
     fun closeFind() {
         finding = false
         state.query = ""
+    }
+    fun toggleBookmark() {
+        val page = state.page
+        scope.launch {
+            val removed = vm.toggleBookmark(page)
+            snackbar.currentSnackbarData?.dismiss()
+            val answer = if (removed == null) snackbar.showSnackbar("Page ${page + 1} bookmarked", "Show all", duration = SnackbarDuration.Short)
+            else snackbar.showSnackbar("Bookmark removed", "Undo", duration = SnackbarDuration.Short)
+            if (answer != SnackbarResult.ActionPerformed) return@launch
+            if (removed == null) sheet = ViewerSheet.Bookmarks else vm.restoreBookmark(removed)
+        }
     }
     BackHandler(enabled = finding, onBack = ::closeFind)
     SystemBarsHidden(state.immersive)
@@ -148,6 +180,14 @@ private fun ReadyViewer(
                 } else {
                     FolioTopBar(file.name, onBack = onBack, onTitleClick = { sheet = ViewerSheet.Info }) {
                         if (viewer.supportsSearch) IconAction(R.drawable.ic_search, "Find in file", { finding = true })
+                        if (canBookmark) {
+                            val marked = bookmarks.any { it.page == state.page }
+                            IconAction(
+                                if (marked) R.drawable.ic_bookmark_filled else R.drawable.ic_bookmark,
+                                if (marked) "Remove bookmark from page ${state.page + 1}" else "Bookmark page ${state.page + 1}",
+                                ::toggleBookmark,
+                            )
+                        }
                         IconAction(R.drawable.ic_more_vert, "More options", { sheet = ViewerSheet.More })
                     }
                 }
@@ -161,7 +201,9 @@ private fun ReadyViewer(
                     canEdit = viewer.canEdit(file) && state.editBlockedReason == null,
                     onPage = { pageDialog = true },
                     onEdit = { onEdit(vm.currentUri.value) },
+                    onStartOver = ({ startOver = false; state.jumpToPage = 0 }).takeIf { startOver && state.page > 0 },
                 )
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             }
         }
     }
@@ -185,6 +227,8 @@ private fun ReadyViewer(
             },
             onOpenWith = actions.openWithAnotherApp,
             onGoToPage = ({ pageDialog = true }).takeIf { state.pageLabel != null },
+            onBookmarks = ({ sheet = ViewerSheet.Bookmarks }).takeIf { canBookmark },
+            hasContents = state.contents.isNotEmpty(),
             // file.uri, not currentUri: when the original is gone this is the private copy that can still be read.
             onExamPhoto = ({ onExamPhoto(file.uri.toString()) }).takeIf { file.family == FileFamily.IMAGE && file.mime != "image/svg+xml" },
             onImageTools = ({ onImageTools(file.uri.toString()) }).takeIf { file.family == FileFamily.IMAGE && file.mime != "image/svg+xml" },
@@ -199,6 +243,14 @@ private fun ReadyViewer(
             onDismiss = { if (sheet == ViewerSheet.More) sheet = null },
         )
         ViewerSheet.Info -> FileInfoSheet(file, { vm.lastModified(file) }, state.infoExtras, onDismiss = { sheet = null })
+        ViewerSheet.Bookmarks -> BookmarksSheet(
+            bookmarks, state.contents, state.page,
+            onJump = { state.jumpToPage = it },
+            onName = vm::nameBookmark,
+            onRemove = vm::removeBookmark,
+            onRestore = vm::restoreBookmark,
+            onDismiss = { if (sheet == ViewerSheet.Bookmarks) sheet = null },
+        )
         null -> Unit
     }
     val label = state.pageLabel
@@ -212,6 +264,7 @@ private fun BoxScope.ViewerPills(
     canEdit: Boolean,
     onPage: () -> Unit,
     onEdit: () -> Unit,
+    onStartOver: (() -> Unit)?,
 ) {
     val label = state.pageLabel
     val pillModifier = Modifier.navigationBarsPadding().padding(Spacing.lg)
@@ -220,6 +273,9 @@ private fun BoxScope.ViewerPills(
     }
     AnimatedVisibility(!state.immersive && canEdit, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
         FloatingPill("Edit", onEdit, pillModifier, icon = R.drawable.ic_edit)
+    }
+    AnimatedVisibility(!state.immersive && label != null && onStartOver != null, Modifier.align(Alignment.BottomEnd), enter = fadeIn(), exit = fadeOut()) {
+        FloatingPill("Back to page 1", { onStartOver?.invoke() }, pillModifier)
     }
 }
 

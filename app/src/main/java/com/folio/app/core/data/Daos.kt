@@ -1,6 +1,8 @@
 package com.folio.app.core.data
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -85,4 +87,49 @@ interface PinnedFolderDao {
 
     @Query("SELECT COUNT(*) FROM folder")
     suspend fun count(): Int
+}
+
+@Dao
+interface ReadingDao {
+    @Query("SELECT * FROM bookmark WHERE fileKey = :fileKey ORDER BY page")
+    fun observeBookmarks(fileKey: String): Flow<List<Bookmark>>
+
+    @Query("SELECT * FROM bookmark WHERE fileKey = :fileKey AND page = :page")
+    suspend fun bookmark(fileKey: String, page: Int): Bookmark?
+
+    /** Returns the bookmark it removed, or null when it added one. */
+    @Transaction
+    suspend fun toggleBookmark(fresh: Bookmark): Bookmark? {
+        val existing = bookmark(fresh.fileKey, fresh.page)
+        if (existing == null) addBookmark(fresh) else deleteBookmark(fresh.fileKey, fresh.page)
+        return existing
+    }
+
+    /** Does nothing when the page already has one, so its name stays. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addBookmark(bookmark: Bookmark)
+
+    @Upsert
+    suspend fun upsert(bookmark: Bookmark)
+
+    @Query("UPDATE bookmark SET label = :label WHERE fileKey = :fileKey AND page = :page")
+    suspend fun nameBookmark(fileKey: String, page: Int, label: String)
+
+    @Query("DELETE FROM bookmark WHERE fileKey = :fileKey AND page = :page")
+    suspend fun deleteBookmark(fileKey: String, page: Int)
+
+    @Query("SELECT * FROM reading WHERE fileKey = :fileKey")
+    suspend fun place(fileKey: String): ReadingPlace?
+
+    @Upsert
+    suspend fun upsert(place: ReadingPlace)
+
+    @Query("DELETE FROM reading WHERE fileKey = :fileKey")
+    suspend fun deletePlace(fileKey: String)
+
+    @Query("DELETE FROM reading WHERE fileKey NOT IN (SELECT fileKey FROM reading ORDER BY updatedAt DESC LIMIT :keep)")
+    suspend fun trimPlaces(keep: Int)
+
+    @Query("DELETE FROM reading")
+    suspend fun deletePlaces()
 }

@@ -31,6 +31,12 @@ class ViewerState(paper: Paper = Paper.Auto) {
     var pageLabelResting by mutableStateOf(false)
     /** Set by the page dialog (0-based); the viewer consumes it and sets it back to null. */
     var jumpToPage by mutableStateOf<Int?>(null)
+    /** The page on screen (0-based) for paged formats. Content that is built again, as after a rename, starts here. */
+    var page by mutableIntStateOf(0)
+    /** The document opened at a page it was left at, not at the start. */
+    var resumed = false
+    /** The document's own chapters, in reading order. Set by the viewer. */
+    var contents by mutableStateOf<List<ContentsEntry>>(emptyList())
     var immersive by mutableStateOf(false)
     /** Extra rows for the File info sheet, e.g. "Pages" to "28". */
     var infoExtras by mutableStateOf<Map<String, String>>(emptyMap())
@@ -40,11 +46,16 @@ class ViewerState(paper: Paper = Paper.Auto) {
     val toggles = mutableStateMapOf<String, Boolean>()
 }
 
+/** A line of a document's table of contents. [page] is 0-based, [level] 0 for a chapter, 1 for a section in it. */
+data class ContentsEntry(val title: String, val page: Int, val level: Int)
+
 /** One per format family. Each format's content handles its own loading and error UI (plan §4.2). */
 interface FormatViewer {
     val families: Set<FileFamily>
     val supportsSearch: Boolean
     val supportsPaper: Boolean
+    /** Offers the bookmark button; needs [ViewerState.page] and [ViewerState.jumpToPage]. */
+    val supportsBookmarks: Boolean get() = false
 
     fun canEdit(file: OpenedFile): Boolean = false
 

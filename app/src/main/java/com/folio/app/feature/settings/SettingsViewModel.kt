@@ -3,6 +3,7 @@ package com.folio.app.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.folio.app.core.data.Library
+import com.folio.app.core.data.Reading
 import com.folio.app.core.data.Settings
 import com.folio.app.core.data.SettingsRepository
 import com.folio.app.core.designsystem.Paper
@@ -16,7 +17,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class SettingsViewModel(private val repo: SettingsRepository, private val library: Library, private val copies: LocalCopies) : ViewModel() {
+class SettingsViewModel(
+    private val repo: SettingsRepository,
+    private val library: Library,
+    private val copies: LocalCopies,
+    private val reading: Reading,
+) : ViewModel() {
     val settings: StateFlow<Settings?> = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setTheme(value: ThemeMode) = viewModelScope.launch { repo.setTheme(value) }
@@ -27,6 +33,7 @@ class SettingsViewModel(private val repo: SettingsRepository, private val librar
     fun setKeepCopies(value: Boolean) = viewModelScope.launch { repo.setKeepCopies(value) }
     fun clearRecents() = viewModelScope.launch {
         library.clearRecents()
+        reading.forgetPlaces()
         measureCopies()
     }
 

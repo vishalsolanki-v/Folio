@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.folio.app.core.viewer.ContentsEntry
 import io.legere.pdfiumandroid.PdfDocument
 import io.legere.pdfiumandroid.PdfiumCore
 import io.legere.pdfiumandroid.api.PdfPasswordException
@@ -39,6 +40,8 @@ class PdfDocumentHandle private constructor(
     val pages: List<PageSize>,
 ) : Closeable {
 
+    private var closed = false // only touched on the PDFium thread
+
     class NeedsPassword(val wrongPassword: Boolean) : Exception()
 
     companion object {
@@ -47,6 +50,8 @@ class PdfDocumentHandle private constructor(
         private val core by lazy { PdfiumCore() }
         private const val PROBE_WIDTH = 320
         private const val PROBED_PAGES = 5
+        private const val MAX_CONTENTS = 5_000
+        private const val MAX_CONTENTS_DEPTH = 16
 
         /** Opens [uri]. Throws [NeedsPassword] for encrypted files (and wrong passwords), anything else = damaged/unreadable. */
         suspend fun open(context: Context, uri: Uri, password: String?): PdfDocumentHandle {
@@ -143,6 +148,30 @@ class PdfDocumentHandle private constructor(
         }
     }
 
+    /**
+     * The document's own chapters, or none. Entries that lead to no page are left out. Read entry by entry because the
+     * library's getTableOfContents never ends on a damaged outline whose entries point back at each other.
+     */
+    suspend fun contents(): List<ContentsEntry> = withContext(pdfium) {
+        if (closed) return@withContext emptyList()
+        val entries = mutableListOf<ContentsEntry>()
+        val inner = PdfInternals.unlocked(doc)
+        val native = inner.nativeFactory.getNativeDocument()
+        val seen = HashSet<Long>()
+        fun add(first: Long, level: Int) {
+            var item = first
+            while (item != 0L && seen.size < MAX_CONTENTS && seen.add(item)) {
+                val title = native.getBookmarkTitle(item).orEmpty().trim()
+                val page = native.getBookmarkDestIndex(inner.mNativeDocPtr, item)
+                if (title.isNotEmpty() && page in pages.indices) entries += ContentsEntry(title, page.toInt(), level)
+                if (level < MAX_CONTENTS_DEPTH) add(native.getFirstChildBookmark(inner.mNativeDocPtr, item), level + 1)
+                item = native.getSiblingBookmark(inner.mNativeDocPtr, item)
+            }
+        }
+        add(native.getFirstChildBookmark(inner.mNativeDocPtr, 0), 0)
+        entries
+    }
+
     /** Case-insensitive search over every page's text, in page order. Yields between pages so rendering stays responsive. */
     suspend fun search(query: String): List<PdfMatch> = withContext(pdfium) {
         val matches = mutableListOf<PdfMatch>()
@@ -178,6 +207,7 @@ class PdfDocumentHandle private constructor(
     /** Closes on the PDFium thread without waiting (after any queued work), so it is safe to call from onDispose. */
     override fun close() {
         CoroutineScope(pdfium).launch {
+            closed = true
             runCatching { doc.close() }
             runCatching { fd.close() }
         }

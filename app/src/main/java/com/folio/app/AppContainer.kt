@@ -10,6 +10,7 @@ import coil3.gif.GifDecoder
 import coil3.svg.SvgDecoder
 import com.folio.app.core.data.FolioDatabase
 import com.folio.app.core.data.Library
+import com.folio.app.core.data.Reading
 import com.folio.app.core.data.SettingsRepository
 import com.folio.app.core.files.FileResolver
 import com.folio.app.core.files.LocalCopies
@@ -52,6 +53,7 @@ class AppContainer(val context: Context) {
     }
 
     private val database by lazy { FolioDatabase.create(context) }
+    val reading by lazy { Reading(database.readingDao()) }
     val library by lazy {
         Library(
             database.recentDao(), database.folderDao(), localCopies,
