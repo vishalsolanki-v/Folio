@@ -9,6 +9,9 @@ What changed in each Folio release. The newest is at the top. Each entry is also
 
 - **Photo and signature for forms** (Home → Tools, or the More menu of a picture): crop to a form's exact pixels and
   get a JPG inside its KB limits. Saves a new file; the original is never changed.
+- **Resize and convert pictures** (Home → Tools, or the More menu of a picture): up to 50 at once, to JPG, PNG or WebP,
+  smaller in pixels or under a KB limit. File names and dates stay, location is left out, and results go to
+  Pictures/Folio.
 - **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. With more space, bigger files from
   WhatsApp or email stay in Recents too.
 

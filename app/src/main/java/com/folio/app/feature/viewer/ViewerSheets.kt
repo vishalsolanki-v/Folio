@@ -55,6 +55,7 @@ internal fun MoreSheet(
     onOpenWith: () -> Unit,
     onGoToPage: (() -> Unit)? = null,
     onExamPhoto: (() -> Unit)? = null,
+    onImageTools: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onPrint: () -> Unit,
     onPaper: (Paper) -> Unit,
@@ -75,6 +76,7 @@ internal fun MoreSheet(
             )
         }
         SheetRow(R.drawable.ic_open_in_new, "Open with another app", { onDismiss(); onOpenWith() })
+        onImageTools?.let { SheetRow(R.drawable.ic_image, "Resize or convert", { onDismiss(); it() }, supporting = "Smaller file, JPG, PNG or WebP") }
         onExamPhoto?.let { SheetRow(R.drawable.ic_id_card, "Resize for a form", { onDismiss(); it() }, supporting = "Exact pixels and KB") }
         if (canRename && onRename != null) {
             SheetRow(R.drawable.ic_rename, "Rename", { onDismiss(); onRename() })

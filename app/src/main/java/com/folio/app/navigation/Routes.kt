@@ -31,6 +31,9 @@ import kotlinx.serialization.Serializable
 /** @param uri the picture to start with, or null to ask for one */
 @Serializable data class ExamPhoto(val uri: String? = null)
 
+/** @param uri the first picture, or null to ask for some */
+@Serializable data class ImageTools(val uri: String? = null)
+
 @Serializable data object Settings
 
 @Serializable data object Licenses

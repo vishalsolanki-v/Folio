@@ -92,16 +92,16 @@ object Sharing {
     }
 
     /** Shares multiple files at once. */
-    fun shareMultiple(context: Context, uris: List<Uri>) {
+    fun shareMultiple(context: Context, uris: List<Uri>, mime: String = "*/*") {
         if (uris.isEmpty()) return
         if (uris.size == 1) {
-            share(context, uris.first(), "*/*", "file")
+            share(context, uris.first(), mime, "file")
             return
         }
         val outUris = ArrayList(uris.mapNotNull { outgoingUri(context, it) })
         if (outUris.isEmpty()) return cantShare(context)
         val send = Intent(Intent.ACTION_SEND_MULTIPLE)
-            .setType("*/*")
+            .setType(mime)
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, outUris)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val clip = ClipData.newUri(context.contentResolver, "files", outUris.first())

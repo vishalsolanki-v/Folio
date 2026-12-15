@@ -14,27 +14,31 @@ data class KbRange(val minKb: Int, val maxKb: Int) {
 
 /** Finds the best-looking JPEG inside a size range. */
 object SizeFit {
-    private const val MIN_QUALITY = 10
+    const val MIN_QUALITY = 10
     private const val MAX_QUALITY = 100
     private const val MAX_COMMENT = 65_533 // a JPEG segment's length field also counts its own two bytes
 
     /** The highest quality that fits, topped up to the minimum if needed. Null when even the lowest is too big. */
-    fun fit(range: KbRange, encode: (quality: Int) -> ByteArray): ByteArray? {
-        encode(MAX_QUALITY).let { if (it.size <= range.maxBytes) return padJpeg(it, range.minBytes) }
+    fun fit(range: KbRange, encode: (quality: Int) -> ByteArray): ByteArray? =
+        best(range.maxBytes, encode)?.let { padJpeg(it, range.minBytes) }
+
+    /** The highest quality whose file is at most [maxBytes], or null. */
+    fun best(maxBytes: Int, encode: (quality: Int) -> ByteArray): ByteArray? {
+        encode(MAX_QUALITY).let { if (it.size <= maxBytes) return it }
         var best: ByteArray? = null
         var low = MIN_QUALITY
         var high = MAX_QUALITY - 1
         while (low <= high) {
             val middle = (low + high) / 2
             val bytes = encode(middle)
-            if (bytes.size <= range.maxBytes) {
+            if (bytes.size <= maxBytes) {
                 best = bytes
                 low = middle + 1
             } else {
                 high = middle - 1
             }
         }
-        return best?.let { padJpeg(it, range.minBytes) }
+        return best
     }
 
     /**
