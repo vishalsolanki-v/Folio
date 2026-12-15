@@ -63,7 +63,7 @@ private enum class ViewerSheet { More, Info }
 
 /** One screen for every format (plan §2.3): top bar or find bar, the format's content, page and edit pills, sheets. */
 @Composable
-fun ViewerScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpen: (Viewer) -> Unit, onExamPhoto: (String) -> Unit, onImageTools: (String) -> Unit) {
+fun ViewerScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpen: (Viewer) -> Unit, onExamPhoto: (String) -> Unit, onImageTools: (String) -> Unit, onMakePdf: (String) -> Unit) {
     val container = appContainer()
     val vm: ViewerViewModel = viewModel { ViewerViewModel(container, createSavedStateHandle()) }
     val ui by vm.state.collectAsStateWithLifecycle()
@@ -80,7 +80,7 @@ fun ViewerScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpen: (Viewer) 
                 PillButton("Go back", onBack, style = PillStyle.Outline)
             }
         }
-        is ViewerUiState.Ready -> ReadyViewer(vm, s.file, s.viewer, onBack, onEdit, onOpen, onExamPhoto, onImageTools)
+        is ViewerUiState.Ready -> ReadyViewer(vm, s.file, s.viewer, onBack, onEdit, onOpen, onExamPhoto, onImageTools, onMakePdf)
     }
 }
 
@@ -94,6 +94,7 @@ private fun ReadyViewer(
     onOpen: (Viewer) -> Unit,
     onExamPhoto: (String) -> Unit,
     onImageTools: (String) -> Unit,
+    onMakePdf: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val state = vm.viewerState
@@ -186,6 +187,7 @@ private fun ReadyViewer(
             // file.uri, not currentUri: when the original is gone this is the private copy that can still be read.
             onExamPhoto = ({ onExamPhoto(file.uri.toString()) }).takeIf { file.family == FileFamily.IMAGE && file.mime != "image/svg+xml" },
             onImageTools = ({ onImageTools(file.uri.toString()) }).takeIf { file.family == FileFamily.IMAGE && file.mime != "image/svg+xml" },
+            onMakePdf = ({ onMakePdf(file.uri.toString()) }).takeIf { file.family == FileFamily.IMAGE && file.mime != "image/svg+xml" },
             onRename = { renameDialog = true },
             onPrint = { printJob?.let { context.getSystemService(PrintManager::class.java).print(file.name, it, null) } },
             onPaper = { state.paper = it },

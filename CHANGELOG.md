@@ -12,6 +12,8 @@ What changed in each Folio release. The newest is at the top. Each entry is also
 - **Resize and convert pictures** (Home → Tools, or the More menu of a picture): up to 50 at once, to JPG, PNG or WebP,
   smaller in pixels or under a KB limit. File names and dates stay, location is left out, and results go to
   Pictures/Folio.
+- **Pictures to PDF** (Home → Tools, or the More menu of a picture): up to 100 photos or scans in one PDF, in the order
+  you drag them. A4, Letter or the picture's own shape, with no margin unless you want one.
 - **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. With more space, bigger files from
   WhatsApp or email stay in Recents too.
 

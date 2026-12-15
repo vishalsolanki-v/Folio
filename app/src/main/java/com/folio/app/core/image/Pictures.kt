@@ -26,6 +26,19 @@ object Pictures {
         generateSequence(1) { it * 2 }.first { longest / (it * 2) < side }
     }
 
+    /** An upright picture with at least the pixels it needs, and the exact size it should become. */
+    class Source(val bitmap: Bitmap, val width: Int, val height: Int)
+
+    /** Reads [uri] upright for [resize], decoding no more than needed. Null if unreadable. */
+    suspend fun loadFor(context: Context, uri: Uri, resize: Resize): Source? {
+        val (storedWidth, storedHeight) = size(context, uri) ?: return null
+        val (width, height) = resize.of(storedWidth, storedHeight)
+        val bitmap = loadAtLeast(context, uri, maxOf(width, height)) ?: return null
+        // From the stored size, not the decoded one, which may already be a reduced copy. Turned pictures swap sides.
+        val turned = (bitmap.width > bitmap.height) != (storedWidth > storedHeight)
+        return if (turned) Source(bitmap, height, width) else Source(bitmap, width, height)
+    }
+
     /** Width and height as stored (before any EXIF turn), or null if unreadable. */
     suspend fun size(context: Context, uri: Uri): Pair<Int, Int>? = withContext(Dispatchers.IO) {
         runCatching { storedSize(context, uri) }.getOrNull()?.takeIf { it.first > 0 && it.second > 0 }

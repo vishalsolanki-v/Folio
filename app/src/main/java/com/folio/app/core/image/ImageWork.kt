@@ -28,15 +28,11 @@ object ImageWork {
     /** Writes the result to its own folder inside [dir], under the name it should be saved with. */
     suspend fun run(context: Context, uri: Uri, name: String, job: ImageJob, dir: File): Outcome = withContext(Dispatchers.Default) {
         try {
-            val (storedWidth, storedHeight) = Pictures.size(context, uri) ?: return@withContext Failed("Folio couldn't read this picture.")
-            val needed = job.resize.of(storedWidth, storedHeight).let { maxOf(it.first, it.second) }
-            val source = Pictures.loadAtLeast(context, uri, needed) ?: return@withContext Failed("Folio couldn't read this picture.")
+            val loaded = Pictures.loadFor(context, uri, job.resize) ?: return@withContext Failed("Folio couldn't read this picture.")
+            val source = loaded.bitmap
             ensureActive()
-            // From the stored size, not the decoded one, which may already be a reduced copy. Turned pictures swap sides.
-            val turned = (source.width > source.height) != (storedWidth > storedHeight)
-            val (width, height) = if (turned) job.resize.of(storedHeight, storedWidth) else job.resize.of(storedWidth, storedHeight)
             val dates = DATE_TAGS.mapNotNull { tag -> Pictures.tag(context, uri, tag)?.let { tag to it } }
-            val encoded = encode(source, width, height, job) { ensureActive() } ?: return@withContext Failed("This picture can't fit in ${job.maxKb} KB.")
+            val encoded = encode(source, loaded.width, loaded.height, job) { ensureActive() } ?: return@withContext Failed("This picture can't fit in ${job.maxKb} KB.")
             source.recycle()
             ensureActive()
             val folder = File(dir, "${System.nanoTime()}").apply { mkdirs() }

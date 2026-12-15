@@ -19,6 +19,11 @@ sealed interface Resize {
     data class LongestSide(val pixels: Int) : Resize {
         override fun of(width: Int, height: Int) = scaled(width, height, pixels.toFloat() / maxOf(width, height))
     }
+
+    /** At most [max] pixels in all, so a long screenshot keeps readable text. */
+    data class Pixels(val max: Int) : Resize {
+        override fun of(width: Int, height: Int) = scaled(width, height, sqrt(max / (width.toFloat() * height)))
+    }
 }
 
 private fun scaled(width: Int, height: Int, by: Float): Pair<Int, Int> {

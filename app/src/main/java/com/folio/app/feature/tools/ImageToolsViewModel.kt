@@ -3,7 +3,6 @@ package com.folio.app.feature.tools
 import android.content.Context
 import android.net.Uri
 import android.os.Build
-import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -93,6 +92,8 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
     val state: StateFlow<ImageToolsState> = _state
     private var work: Job? = null
     private var closed = false
+    /** Given to another app, which may read them long after this screen is gone. CacheCleaner removes them after a day. */
+    private var shared = false
 
     init {
         val start = handle.get<Array<String>>(URIS)?.toList() ?: listOfNotNull(handle.toRoute<ImageTools>().uri)
@@ -101,7 +102,7 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
 
     override fun onCleared() {
         closed = true
-        if (!_state.value.saving) dir.deleteRecursively() // a save that is still running cleans up itself
+        if (!_state.value.saving) deleteResults() // a save that is still running cleans up itself
     }
 
     fun add(uris: List<Uri>) = viewModelScope.launch {
@@ -118,6 +119,7 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
     fun setOptions(options: ImageOptions) {
         handle[OPTIONS] = arrayOf(options.size.name, options.format.name, options.quality.name, options.maxKb, options.keepDate.toString())
         // Results made with other choices would be misleading.
+        deleteResults()
         _state.update { s -> s.copy(options = options, items = s.items.map { it.copy(outcome = null, saved = false) }) }
     }
 
@@ -167,7 +169,7 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
                 withContext(NonCancellable) { saveResults(success, write) }
             } finally {
                 _state.update { it.copy(saving = false) }
-                if (closed) dir.deleteRecursively()
+                if (closed) deleteResults()
             }
         }
     }
@@ -193,7 +195,12 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
 
     fun share(activity: Context) {
         val files = _state.value.results.map { Uri.fromFile(it.file) }
+        shared = shared || files.isNotEmpty()
         if (files.isNotEmpty()) Sharing.shareMultiple(activity, files, _state.value.options.format.mime)
+    }
+
+    private fun deleteResults() {
+        if (!shared) dir.deleteRecursively()
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
@@ -203,13 +210,7 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
         _state.update { it.copy(items = items) }
     }
 
-    private fun describe(uri: Uri): PictureItem {
-        if (uri.scheme == "file") return File(uri.path.orEmpty()).let { PictureItem(uri.toString(), it.name, it.length()) }
-        val size = runCatching {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
-        }.getOrNull()
-        return PictureItem(uri.toString(), Sharing.displayName(context, uri) ?: "picture", size ?: -1)
-    }
+    private fun describe(uri: Uri): PictureItem = nameAndSize(context, uri).let { (name, size) -> PictureItem(uri.toString(), name, size) }
 
     private fun restoredOptions(): ImageOptions = runCatching {
         handle.get<Array<String>>(OPTIONS)?.let { (size, format, quality, maxKb, keepDate) ->

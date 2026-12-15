@@ -26,6 +26,7 @@ import com.folio.app.feature.settings.LicensesScreen
 import com.folio.app.feature.settings.SettingsScreen
 import com.folio.app.feature.tools.ExamPhotoScreen
 import com.folio.app.feature.tools.ImageToolsScreen
+import com.folio.app.feature.tools.ImagesToPdfScreen
 import com.folio.app.feature.tools.ToolsScreen
 import com.folio.app.feature.viewer.SharedFilesScreen
 import com.folio.app.feature.viewer.ViewerScreen
@@ -78,11 +79,12 @@ fun FolioNavHost(
             )
         }
         composable<Viewer> {
-            ViewerScreen(onBack = ::back, onEdit = { navController.navigate(Editor(it)) }, onOpen = { navController.navigate(it) }, onExamPhoto = { navController.navigate(ExamPhoto(it)) }, onImageTools = { navController.navigate(ImageTools(it)) })
+            ViewerScreen(onBack = ::back, onEdit = { navController.navigate(Editor(it)) }, onOpen = { navController.navigate(it) }, onExamPhoto = { navController.navigate(ExamPhoto(it)) }, onImageTools = { navController.navigate(ImageTools(it)) }, onMakePdf = { navController.navigate(MakePdf(it)) })
         }
-        composable<Tools> { ToolsScreen(onBack = ::back, onExamPhoto = { navController.navigate(ExamPhoto()) }, onImageTools = { navController.navigate(ImageTools()) }) }
+        composable<Tools> { ToolsScreen(onBack = ::back, onExamPhoto = { navController.navigate(ExamPhoto()) }, onImageTools = { navController.navigate(ImageTools()) }, onMakePdf = { navController.navigate(MakePdf()) }) }
         composable<ExamPhoto> { ExamPhotoScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
         composable<ImageTools> { ImageToolsScreen(onBack = ::back) }
+        composable<MakePdf> { ImagesToPdfScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
         composable<Editor> {
             EditorScreen(
                 onClose = ::back,
