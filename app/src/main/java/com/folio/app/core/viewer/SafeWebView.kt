@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
@@ -69,7 +70,8 @@ fun SafeWebView(html: String, background: Color, state: ViewerState, onTap: () -
     var shown by remember { mutableIntStateOf(0) }
 
     AndroidView(
-        modifier = modifier,
+        // A WebView paints its background over the whole window on some phones (seen on Android 15), hiding the top bar.
+        modifier = modifier.clipToBounds(),
         factory = { context ->
             SafeWeb.newWebView(context).apply {
                 val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
