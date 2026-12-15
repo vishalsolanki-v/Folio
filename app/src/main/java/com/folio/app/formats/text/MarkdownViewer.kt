@@ -27,6 +27,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.folio.app.core.designsystem.CodeTextStyle
 import com.folio.app.core.designsystem.InterDisplay
@@ -41,9 +43,14 @@ import com.folio.app.core.model.OpenedFile
 import com.folio.app.core.viewer.FormatViewer
 import com.folio.app.core.viewer.ViewerError
 import com.folio.app.core.viewer.ViewerState
+import com.mikepenz.markdown.compose.components.CurrentComponentsBridge
+import com.mikepenz.markdown.compose.components.MarkdownComponentModel
+import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m3.Markdown
+import com.mikepenz.markdown.m3.elements.MarkdownCheckBox
 import com.mikepenz.markdown.m3.markdownColor
 import com.mikepenz.markdown.m3.markdownTypography
+import com.mikepenz.markdown.model.markdownPadding
 
 /** Markdown: rendered Preview or highlighted Source (plan M7). Searching switches to Source. */
 object MarkdownViewer : FormatViewer {
@@ -109,11 +116,29 @@ internal fun MarkdownBody(text: String, paper: PaperColors, modifier: Modifier =
             text = type.bodyLarge, paragraph = type.bodyLarge, ordered = type.bodyLarge, bullet = type.bodyLarge, list = type.bodyLarge,
             code = CodeTextStyle, quote = type.bodyLarge.copy(fontStyle = FontStyle.Italic),
         ),
+        padding = markdownPadding(block = 4.dp, listItemTop = 2.dp, listItemBottom = 2.dp),
+        components = markdownComponents(
+            heading1 = { HeadingSpace(it, 12.dp) { CurrentComponentsBridge.heading1(it) } },
+            heading2 = { HeadingSpace(it, 10.dp) { CurrentComponentsBridge.heading2(it) } },
+            heading3 = { HeadingSpace(it, 8.dp) { CurrentComponentsBridge.heading3(it) } },
+            heading4 = { HeadingSpace(it, 6.dp) { CurrentComponentsBridge.heading4(it) } },
+            heading5 = { HeadingSpace(it, 6.dp) { CurrentComponentsBridge.heading5(it) } },
+            heading6 = { HeadingSpace(it, 6.dp) { CurrentComponentsBridge.heading6(it) } },
+            setextHeading1 = { HeadingSpace(it, 12.dp) { CurrentComponentsBridge.setextHeading1(it) } },
+            setextHeading2 = { HeadingSpace(it, 10.dp) { CurrentComponentsBridge.setextHeading2(it) } },
+            checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) }, // what the Material 3 default uses
+        ),
         modifier = modifier
             .widthIn(max = Spacing.contentMaxWidth)
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.screen, vertical = Spacing.lg)
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
             .navigationBarsPadding(),
     )
+}
+
+/** Sets a heading apart from the text above it; the first line of a file needs no gap. */
+@Composable
+private fun HeadingSpace(model: MarkdownComponentModel, space: Dp, heading: @Composable () -> Unit) {
+    Box(Modifier.padding(top = if (model.node.startOffset == 0) 0.dp else space)) { heading() }
 }
