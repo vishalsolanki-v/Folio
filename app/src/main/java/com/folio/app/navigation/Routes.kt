@@ -26,6 +26,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class Editor(val uri: String)
 
+@Serializable data object Tools
+
+/** @param uri the picture to start with, or null to ask for one */
+@Serializable data class ExamPhoto(val uri: String? = null)
+
 @Serializable data object Settings
 
 @Serializable data object Licenses

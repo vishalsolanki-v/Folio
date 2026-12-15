@@ -24,6 +24,8 @@ import com.folio.app.feature.folder.FolderScreen
 import com.folio.app.feature.home.HomeScreen
 import com.folio.app.feature.settings.LicensesScreen
 import com.folio.app.feature.settings.SettingsScreen
+import com.folio.app.feature.tools.ExamPhotoScreen
+import com.folio.app.feature.tools.ToolsScreen
 import com.folio.app.feature.viewer.SharedFilesScreen
 import com.folio.app.feature.viewer.ViewerScreen
 import com.folio.app.feature.viewer.ViewerViewModel
@@ -57,6 +59,7 @@ fun FolioNavHost(
                 onEditFile = { uri -> navController.navigate(Editor(uri)) },
                 onOpenFolder = { navController.navigate(it) },
                 onOpenSettings = { navController.navigate(Settings) },
+                onOpenTools = { navController.navigate(Tools) },
             )
         }
         composable<Folder> {
@@ -74,8 +77,10 @@ fun FolioNavHost(
             )
         }
         composable<Viewer> {
-            ViewerScreen(onBack = ::back, onEdit = { navController.navigate(Editor(it)) }, onOpen = { navController.navigate(it) })
+            ViewerScreen(onBack = ::back, onEdit = { navController.navigate(Editor(it)) }, onOpen = { navController.navigate(it) }, onExamPhoto = { navController.navigate(ExamPhoto(it)) })
         }
+        composable<Tools> { ToolsScreen(onBack = ::back, onExamPhoto = { navController.navigate(ExamPhoto()) }) }
+        composable<ExamPhoto> { ExamPhotoScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
         composable<Editor> {
             EditorScreen(
                 onClose = ::back,

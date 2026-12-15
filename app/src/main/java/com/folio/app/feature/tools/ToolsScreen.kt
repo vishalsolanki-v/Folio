@@ -1,0 +1,37 @@
+package com.folio.app.feature.tools
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.folio.app.R
+import com.folio.app.core.designsystem.Spacing
+import com.folio.app.core.designsystem.components.FolioTopBar
+import com.folio.app.core.designsystem.components.SheetRow
+
+/** Small offline jobs for files. Each tool makes a new file and leaves the original alone. */
+@Composable
+fun ToolsScreen(onBack: () -> Unit, onExamPhoto: () -> Unit) {
+    Scaffold(topBar = { FolioTopBar("Tools", onBack = onBack) }) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = Spacing.contentMaxWidth).verticalScroll(rememberScrollState())) {
+                SheetRow(R.drawable.ic_id_card, "Photo and signature for forms", onExamPhoto, supporting = "Exact pixels and KB for exam and job applications")
+                Text(
+                    "Everything happens on this phone. Your original files are never changed.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.lg),
+                )
+            }
+        }
+    }
+}

@@ -103,6 +103,7 @@ fun HomeScreen(
     onEditFile: (String) -> Unit,
     onOpenFolder: (Folder) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTools: () -> Unit,
 ) {
     val container = appContainer()
     val vm: HomeViewModel = viewModel { HomeViewModel(container.library, container.context) }
@@ -253,6 +254,11 @@ fun HomeScreen(
                         IconAction(R.drawable.ic_close, "Done selecting", ::exitSelection)
                     } else {
                         Text("Folio", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                        TextButton(onOpenTools, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+                            Icon(painterResource(R.drawable.ic_tools), contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(Spacing.xs))
+                            Text("Tools", style = MaterialTheme.typography.labelLarge)
+                        }
                         IconAction(R.drawable.ic_note_add, "New file", { showCreateSheet = true })
                         IconAction(R.drawable.ic_settings, "Settings", onOpenSettings)
                     }
