@@ -32,16 +32,23 @@ class SettingsRepositoryTest {
         repo.setTheme(ThemeMode.Black)
         repo.setPaper(Paper.Sepia)
         repo.setKeepCopies(false)
+        repo.setCopiesLimitMb(1000)
         repo.setEditorFontSp(18)
         repo.setWordWrap(false)
         repo.setLineNumbers(false)
-        assertEquals(Settings(ThemeMode.Black, Paper.Sepia, false, 18, false, false), repo.settings.first())
+        assertEquals(Settings(ThemeMode.Black, Paper.Sepia, false, 1000, 18, false, false), repo.settings.first())
     }
 
     @Test fun fontSizeIsClamped() = runTest(UnconfinedTestDispatcher()) {
         val repo = SettingsRepository(store())
         repo.setEditorFontSp(99)
         assertEquals(20, repo.settings.first().editorFontSp)
+    }
+
+    @Test fun unknownCopiesLimitFallsBackToDefault() = runTest(UnconfinedTestDispatcher()) {
+        val repo = SettingsRepository(store())
+        repo.setCopiesLimitMb(7)
+        assertEquals(300, repo.settings.first().copiesLimitMb)
     }
 
     @Test fun unknownStoredEnumFallsBackToDefault() = runTest(UnconfinedTestDispatcher()) {

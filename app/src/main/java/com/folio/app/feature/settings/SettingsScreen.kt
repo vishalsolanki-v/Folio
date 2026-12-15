@@ -2,6 +2,7 @@ package com.folio.app.feature.settings
 
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.text.format.Formatter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.folio.app.R
 import com.folio.app.Support
 import com.folio.app.appContainer
+import com.folio.app.core.files.LocalCopies
 import com.folio.app.core.data.Settings
 import com.folio.app.core.designsystem.CardShape
 import com.folio.app.core.designsystem.Paper
@@ -56,7 +58,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
     val container = appContainer()
-    val vm: SettingsViewModel = viewModel { SettingsViewModel(container.settings, container.library) }
+    val vm: SettingsViewModel = viewModel { SettingsViewModel(container.settings, container.library, container.localCopies) }
     val settings by vm.settings.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { FolioTopBar("Settings", onBack = onBack) }) { padding ->
@@ -109,10 +111,11 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
     Group("Storage")
     SwitchRow(
         "Keep copies of shared files for Recents",
-        "Files opened from WhatsApp or email disappear after you close them. Folio keeps a private copy on this phone so they stay in Recents. Up to 300 MB.",
+        "Files opened from WhatsApp or email disappear after you close them. Folio keeps a private copy on this phone so they stay in Recents.",
         s.keepCopies,
         vm::setKeepCopies,
     )
+    if (s.keepCopies) CopiesLimit(s.copiesLimitMb, vm)
     ClickRow("Clear recents and copies", onClick = { confirmClear = true })
 
     PrivacyCard()
@@ -138,6 +141,40 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
             onConfirm = { confirmClear = false; vm.clearRecents() },
             dismissLabel = "Cancel",
             onDismiss = { confirmClear = false },
+        )
+    }
+}
+
+/** How much space the private copies may take. Asks first when a lower limit would delete some of them now. */
+@Composable
+private fun CopiesLimit(limitMb: Int, vm: SettingsViewModel) {
+    val context = LocalContext.current
+    val used by vm.copiesBytes.collectAsStateWithLifecycle()
+    var lowerTo by remember { mutableStateOf<Int?>(null) }
+    val limits = Settings.COPIES_LIMITS_MB
+    Label("Space for copies")
+    Text(
+        listOfNotNull(
+            used?.let { "Using ${Formatter.formatShortFileSize(context, it)} now." },
+            "Files up to ${LocalCopies.fileBytes(limitMb) / (1024 * 1024)} MB each are kept. This doesn't limit the size of files you can open.",
+        ).joinToString(" "),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Spacing.screen).padding(bottom = Spacing.sm),
+    )
+    FilterChipsRow(
+        limits.map { if (it < 1000) "$it MB" else "${it / 1000} GB" },
+        limits.indexOf(limitMb),
+        { i -> if ((used ?: 0) > LocalCopies.totalBytes(limits[i])) lowerTo = limits[i] else vm.setCopiesLimitMb(limits[i]) },
+    )
+    lowerTo?.let { limit ->
+        ConfirmDialog(
+            title = "Use less space?",
+            text = "Folio will delete its oldest private copies to fit. Files that WhatsApp or email no longer share may stop opening from Recents. Pinned files keep their copies.",
+            confirmLabel = "Delete copies",
+            onConfirm = { lowerTo = null; vm.setCopiesLimitMb(limit) },
+            dismissLabel = "Cancel",
+            onDismiss = { lowerTo = null },
         )
     }
 }

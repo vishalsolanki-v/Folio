@@ -122,6 +122,22 @@ class LibraryTest {
         assertTrue(released.isEmpty())
     }
 
+    @Test fun lowerCopiesLimitDropsOldestCopiesButNotPinnedOnes() = runTest {
+        var limit = 1_000L
+        val lib = Library(db.recentDao(), db.folderDao(), copies, { released += it }, clock = { now++ }, copiesLimitBytes = { limit })
+        listOf("pinned", "old", "new").forEachIndexed { i, uri ->
+            copies.store(uri, "$uri.pdf", ByteArray(100).inputStream())
+            lib.recordOpen(recent(uri))
+            File(copiesDir, LocalCopies.keyHash(uri)).setLastModified(1_000_000L * (i + 1))
+        }
+        lib.setPinned("pinned", true)
+        limit = 200
+        lib.enforceLimits()
+        assertNotNull(copies.find("pinned"))
+        assertNull(copies.find("old"))
+        assertNotNull(copies.find("new"))
+    }
+
     @Test fun trimsOldestUnpinnedAndCleansUp() = runTest {
         val lib = library(maxRows = 3)
         val copyPath = copies.store("old", "old.pdf", "x".byteInputStream())!!.path

@@ -143,13 +143,15 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
         val key = activeUri.value
         val uri = Uri.parse(key)
         val persisted = !fromCopy && UriAccess.isPersisted(context, uri)
+        val settings = container.settings.settings.first()
+        val maxBytes = container.localCopies.allowance(LocalCopies.fileBytes(settings.copiesLimitMb))
         val copyPath = when {
             fromCopy -> container.localCopies.find(key)?.path
             persisted || UriAccess.isInsideTree(uri) || uri.scheme != ContentResolver.SCHEME_CONTENT -> null
-            !container.settings.settings.first().keepCopies -> null
-            file.sizeBytes > LocalCopies.MAX_FILE_BYTES -> null
+            !settings.keepCopies -> null
+            file.sizeBytes > maxBytes -> null
             else -> runCatching {
-                context.contentResolver.openInputStream(uri)?.use { container.localCopies.store(key, file.name, it) }?.path
+                context.contentResolver.openInputStream(uri)?.use { container.localCopies.store(key, file.name, it, maxBytes) }?.path
             }.getOrNull()
         }
         recentUri.value = container.library.recordOpen(

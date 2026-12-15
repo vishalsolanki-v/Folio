@@ -21,6 +21,8 @@ class Library(
     private val persistedBudget: Int = defaultPersistedBudget(),
     private val maxRows: Int = 500,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Space the private copies may take, from Settings. */
+    private val copiesLimitBytes: suspend () -> Long = { LocalCopies.MAX_TOTAL_BYTES },
 ) {
     companion object {
         fun defaultPersistedBudget(): Int = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) 100 else 450
@@ -127,7 +129,7 @@ class Library(
             }
         }
 
-        copies.evict(keep = recents.all().filter { it.pinned }.map { it.uri }.toSet())
+        copies.evict(keep = recents.all().filter { it.pinned }.map { it.uri }.toSet(), maxTotalBytes = copiesLimitBytes())
     }
 
     private suspend fun forget(row: RecentFile) {

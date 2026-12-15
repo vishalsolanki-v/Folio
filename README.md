@@ -69,7 +69,7 @@ The full policy is in [`docs/privacy-policy.md`](docs/privacy-policy.md).
 - Folders you add yourself, and new text files from the home screen
 - Light, Sepia and Dark paper for documents; Light, Dark and Black app themes
 - Share, rename, or open with another app, from the viewer or from Recents
-- Files from WhatsApp or email stay in Recents even after the sending app takes them back (Folio keeps a private copy, up to 300 MB, and you can turn that off)
+- Files from WhatsApp or email stay in Recents even after the sending app takes them back (Folio keeps a private copy, up to 300 MB; you can change that limit or turn copies off)
 
 ## Download
 

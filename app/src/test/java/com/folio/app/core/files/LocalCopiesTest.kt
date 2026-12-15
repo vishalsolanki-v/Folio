@@ -41,6 +41,27 @@ class LocalCopiesTest {
         assertEquals("new", copies.find("to")!!.readText()) // nothing to move: the existing copy stays
     }
 
+    @Test fun biggerLimitKeepsBiggerFiles() {
+        val mb = 1024L * 1024
+        assertEquals(25 * mb, LocalCopies.fileBytes(100))
+        assertEquals(75 * mb, LocalCopies.fileBytes(300))
+        assertEquals(500 * mb, LocalCopies.fileBytes(2000))
+    }
+
+    @Test fun measuresWhatCopiesTake() {
+        val copies = LocalCopies(tmp.root.resolve("not-made-yet"))
+        assertEquals(0, copies.usedBytes())
+        copies.store("a", "a.bin", ByteArray(100).inputStream())
+        copies.store("b", "b.bin", ByteArray(50).inputStream())
+        assertEquals(150, copies.usedBytes())
+    }
+
+    @Test fun neverAllowsMoreThanAskedOrLessThanZero() {
+        val copies = LocalCopies(tmp.root.resolve("not-made-yet"))
+        assertTrue(copies.allowance(1_000) in 0..1_000)
+        assertTrue(copies.allowance(Long.MAX_VALUE) < tmp.root.usableSpace)
+    }
+
     @Test fun tooLargeIsNotKept() {
         val copies = LocalCopies(tmp.root)
         assertNull(copies.store("big", "big.bin", ByteArray(100).inputStream(), maxBytes = 50))

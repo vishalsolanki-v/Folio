@@ -26,6 +26,7 @@ import com.folio.app.formats.text.HtmlViewer
 import com.folio.app.formats.text.MarkdownViewer
 import com.folio.app.formats.text.TextViewer
 import com.folio.app.formats.unknown.UnknownViewer
+import kotlinx.coroutines.flow.first
 import java.io.File
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
@@ -52,6 +53,10 @@ class AppContainer(val context: Context) {
 
     private val database by lazy { FolioDatabase.create(context) }
     val library by lazy {
-        Library(database.recentDao(), database.folderDao(), localCopies, releasePermission = { UriAccess.release(context, Uri.parse(it)) })
+        Library(
+            database.recentDao(), database.folderDao(), localCopies,
+            releasePermission = { UriAccess.release(context, Uri.parse(it)) },
+            copiesLimitBytes = { LocalCopies.totalBytes(settings.settings.first().copiesLimitMb) },
+        )
     }
 }
