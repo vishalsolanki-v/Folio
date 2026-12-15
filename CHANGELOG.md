@@ -3,6 +3,33 @@
 What changed in each Folio release. The newest is at the top. Each entry is also the text of its
 [GitHub release](https://github.com/vishalsolanki-v/Folio/releases).
 
+## Unreleased
+
+### New
+
+- **Photo and signature for forms** (Home → Tools, or the More menu of a picture): crop to a form's exact pixels and
+  get a JPG inside its KB limits. Saves a new file; the original is never changed.
+- **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. With more space, bigger files from
+  WhatsApp or email stay in Recents too.
+
+### Fixed
+
+- **Renaming can no longer lock Folio out of a file.** From Android 12, renaming a single file in the phone's storage
+  takes away the app's access to it, so the file stopped opening from Recents. Folio now tells you to add the file's
+  folder first, and renames it from there with access kept. On older Android it keeps access directly.
+- **Word files and web pages no longer hide the top bar.** On some phones the page was painted over Back, Search and
+  the menu.
+- **Opening a file again from another app no longer weakens a saved one.** If a file you picked or pinned arrived again
+  from WhatsApp or email, Folio could lose its lasting access to it. The saved one now stays.
+
+### Changed
+
+- **PDF: "Trim margins"** (More menu, on by default) hides the blank printed margins so text is larger, and
+  a half-empty page only takes the space it needs. Nothing on a page is cut off, and printing is unchanged.
+- **PDF: the page number steps aside** two seconds after you stop scrolling, so it no longer covers text.
+- **Word:** tighter spacing throughout, and tables no longer have an empty box beside them.
+- **Markdown:** headings and paragraphs are spaced evenly.
+
 ## 1.0.1 (25 November 2026)
 
 A reliability update: crash fixes, and fixes for editor cases where edits could be lost or come back. No new
