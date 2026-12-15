@@ -79,7 +79,8 @@ class LocalCopies(private val root: File) {
             dir.setLastModified(System.currentTimeMillis())
             return file
         } catch (_: IOException) {
-            dir.deleteRecursively()
+            temp.delete()
+            dir.delete() // only when empty: an earlier good copy stays
             return null
         }
     }

@@ -68,6 +68,15 @@ class LocalCopiesTest {
         assertNull(copies.find("big"))
     }
 
+    @Test fun failedCopyKeepsTheEarlierOne() {
+        val copies = LocalCopies(tmp.root)
+        copies.store("k", "good.txt", "good".byteInputStream())
+        assertNull(copies.store("k", "big.bin", ByteArray(100).inputStream(), maxBytes = 50))
+        assertEquals("good", copies.find("k")!!.readText())
+        copies.store("new", "big.bin", ByteArray(100).inputStream(), maxBytes = 50)
+        assertEquals(1, tmp.root.listFiles()!!.size) // and nothing is left behind for a file that never had one
+    }
+
     @Test fun hostileNamesAreSanitised() {
         assertEquals("passwd", LocalCopies.safeName("../../etc/passwd"))
         assertEquals("evil.txt", LocalCopies.safeName("..\\evil.txt"))

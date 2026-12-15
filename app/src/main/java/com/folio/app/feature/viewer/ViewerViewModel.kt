@@ -19,6 +19,7 @@ import com.folio.app.core.viewer.FormatViewer
 import com.folio.app.core.viewer.ViewerState
 import com.folio.app.navigation.Viewer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -138,7 +139,8 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
         }.getOrNull()?.takeIf { it > 0 }
     }
 
-    private suspend fun record(file: OpenedFile, fromCopy: Boolean) = withContext(Dispatchers.IO) {
+    /** Finishes even if the user goes back at once, so a kept copy always has its Recents row. */
+    private suspend fun record(file: OpenedFile, fromCopy: Boolean) = withContext(Dispatchers.IO + NonCancellable) {
         val context = container.context
         val key = activeUri.value
         val uri = Uri.parse(key)
