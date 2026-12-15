@@ -110,9 +110,6 @@ object PdfViewer : FormatViewer {
 
     override fun printJob(context: Context, file: OpenedFile): PrintDocumentAdapter = PdfPrintAdapter(context, file.uri, file.name)
 
-    /** Passwords live in memory for this process only (never saved state), so rotation doesn't ask again. */
-    private val passwords = mutableMapOf<String, String>()
-
     @Composable
     override fun Content(file: OpenedFile, state: ViewerState, onTap: () -> Unit, modifier: Modifier) {
         val context = LocalContext.current
@@ -123,11 +120,11 @@ object PdfViewer : FormatViewer {
         LaunchedEffect(key, attempt) {
             load = PdfLoad.Loading
             load = try {
-                PdfLoad.Ready(PdfDocumentHandle.open(context, file.uri, passwords[key]))
+                PdfLoad.Ready(PdfDocumentHandle.open(context, file.uri, PdfPasswords[key]))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: PdfDocumentHandle.NeedsPassword) {
-                if (e.wrongPassword) passwords.remove(key)
+                if (e.wrongPassword) PdfPasswords.forget(key)
                 PdfLoad.Locked(wrong = e.wrongPassword)
             } catch (_: OutOfMemoryError) {
                 PdfLoad.Failed("This file is too large to preview on this phone.")
@@ -140,7 +137,7 @@ object PdfViewer : FormatViewer {
             PdfLoad.Loading -> LoadingSkeleton(modifier)
             is PdfLoad.Failed -> ViewerError(l.message, modifier)
             is PdfLoad.Locked -> PasswordPrompt(l.wrong, modifier) { password ->
-                passwords[key] = password
+                PdfPasswords[key] = password
                 attempt++
             }
             is PdfLoad.Ready -> {
@@ -447,7 +444,7 @@ private fun paperFilter(paper: Paper, dark: Boolean): ColorFilter? {
 }
 
 @Composable
-private fun PasswordPrompt(wrong: Boolean, modifier: Modifier, onOpen: (String) -> Unit) {
+internal fun PasswordPrompt(wrong: Boolean, modifier: Modifier, onOpen: (String) -> Unit) {
     var password by remember { mutableStateOf("") }
     // imePadding keeps the field and Open button above the keyboard.
     Box(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {

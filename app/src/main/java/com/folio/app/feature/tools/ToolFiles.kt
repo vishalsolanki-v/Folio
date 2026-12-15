@@ -2,6 +2,7 @@ package com.folio.app.feature.tools
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.widget.Toast
@@ -9,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import com.folio.app.AppContainer
 import com.folio.app.core.data.RecentFile
 import com.folio.app.core.files.ContentUriTarget
+import com.folio.app.core.files.GallerySaver
 import com.folio.app.core.files.SaveResult
 import com.folio.app.core.files.SaveTarget
 import com.folio.app.core.files.Sharing
@@ -59,6 +61,27 @@ internal suspend fun saveResult(
     return result
 }
 
+/** Where a tool keeps finished files until they are saved or shared. */
+internal class ResultFolder(context: Context, private val kind: String) {
+    private val parent = File(context.cacheDir, "tools")
+    private var shared = false
+    var dir = fresh()
+        private set
+
+    private fun fresh() = File(parent, "$kind-${System.nanoTime()}")
+
+    /** Another app may read the files long after this screen is gone. They stay, and CacheCleaner removes them after a day. */
+    fun keepShared() { shared = true }
+
+    /** Forgets the files; new ones go to a new folder, so nothing that was shared is ever overwritten. */
+    fun clear() {
+        val old = dir
+        if (!shared) CoroutineScope(Dispatchers.IO).launch { old.deleteRecursively() }
+        dir = fresh()
+        shared = false
+    }
+}
+
 /** For tools that save through the system dialog. A save that has begun goes on if the user leaves the screen. */
 abstract class SavingViewModel(private val appContext: Context) : ViewModel() {
     /** Like viewModelScope, but it stays open until a running save is done. */
@@ -93,6 +116,38 @@ abstract class SavingViewModel(private val appContext: Context) : ViewModel() {
 
     /** The screen is gone and nothing is running any more. */
     protected open fun onLeft() {}
+}
+
+/**
+ * Saves finished pictures to the gallery, or to the folder [tree] on phones older than Android 10. [onSaved] gets each
+ * one as it lands, so trying again after a full disk adds no second copies. Returns what to tell the user.
+ */
+internal suspend fun savePictures(context: Context, files: List<File>, mime: String, tree: Uri?, onSaved: (File) -> Unit): String {
+    val saved = withContext(Dispatchers.IO) {
+        files.count { file ->
+            val done = when {
+                tree != null -> GallerySaver.saveToFolder(context, tree, file, mime)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> GallerySaver.saveToGallery(context, file, mime)
+                else -> false
+            }
+            if (done) onSaved(file)
+            done
+        }
+    }
+    val success = if (tree == null) "Saved to ${GallerySaver.FOLDER}" else "Saved"
+    return when (saved) {
+        0 -> "Folio couldn't save there. Check the free space on your phone."
+        files.size -> if (saved == 1) success else "$success: $saved pictures"
+        else -> "Saved $saved of ${files.size} pictures. Check the free space on your phone."
+    }
+}
+
+/** The save button's text when [unsaved] of [results] pictures aren't saved yet. */
+internal fun saveLabel(results: Int, unsaved: Int): String = when {
+    results > 0 && unsaved == 0 -> "Saved"
+    results <= 1 -> "Save"
+    unsaved < results -> "Save $unsaved more"
+    else -> "Save all"
 }
 
 /** What to tell the user about a [saveResult], or null when there is nothing to say. */

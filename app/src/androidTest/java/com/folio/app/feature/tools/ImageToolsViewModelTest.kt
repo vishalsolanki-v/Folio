@@ -70,7 +70,7 @@ class ImageToolsViewModelTest {
         vm.start()
         vm.until { it.finished }
         repeat(2) {
-            vm.saveToGallery()
+            vm.save()
             vm.until { !it.saving }
         }
         assertTrue(vm.state.value.unsaved.isEmpty())
@@ -96,7 +96,7 @@ class ImageToolsViewModelTest {
         vm.until { it.items.size == 4 }
         vm.start()
         val results = vm.until { it.finished }.results
-        vm.saveToGallery()
+        vm.save()
         store.clear()
         vm.until { !it.saving }
         assertEquals(4, saved().size)

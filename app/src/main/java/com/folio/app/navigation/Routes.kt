@@ -37,6 +37,9 @@ import kotlinx.serialization.Serializable
 /** @param uri the first picture, or null to ask for some */
 @Serializable data class MakePdf(val uri: String? = null)
 
+/** @param uri the PDF, or null to ask for one */
+@Serializable data class PdfToImages(val uri: String? = null)
+
 @Serializable data object Settings
 
 @Serializable data object Licenses

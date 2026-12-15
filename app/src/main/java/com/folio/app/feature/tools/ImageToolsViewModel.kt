@@ -2,14 +2,9 @@ package com.folio.app.feature.tools
 
 import android.content.Context
 import android.net.Uri
-import android.os.Build
-import android.widget.Toast
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.folio.app.AppContainer
-import com.folio.app.core.files.GallerySaver
 import com.folio.app.core.files.Sharing
 import com.folio.app.core.image.ImageJob
 import com.folio.app.core.image.ImageWork
@@ -18,13 +13,11 @@ import com.folio.app.core.image.Resize
 import com.folio.app.navigation.ImageTools
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 enum class SizeChoice(val label: String, val resize: Resize) {
     Original("Original size", Resize.Original),
@@ -79,7 +72,7 @@ data class ImageToolsState(
 }
 
 /** Resizes, converts or compresses pictures, one at a time and in the order they were chosen. */
-class ImageToolsViewModel(private val container: AppContainer, private val handle: SavedStateHandle) : ViewModel() {
+class ImageToolsViewModel(private val container: AppContainer, private val handle: SavedStateHandle) : SavingViewModel(container.context) {
     companion object {
         const val MAX_PICTURES = 50
         private const val URIS = "pictures"
@@ -87,25 +80,20 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
     }
 
     private val context: Context = container.context
-    private val dir = File(context.cacheDir, "tools/images-${System.nanoTime()}")
+    private val folder = ResultFolder(context, "images")
     private val _state = MutableStateFlow(ImageToolsState(options = restoredOptions()))
     val state: StateFlow<ImageToolsState> = _state
     private var work: Job? = null
-    private var closed = false
-    /** Given to another app, which may read them long after this screen is gone. CacheCleaner removes them after a day. */
-    private var shared = false
+    private val loading: Job?
 
     init {
         val start = handle.get<Array<String>>(URIS)?.toList() ?: listOfNotNull(handle.toRoute<ImageTools>().uri)
-        if (start.isNotEmpty()) add(start.map(Uri::parse))
+        loading = if (start.isNotEmpty()) add(start.map(Uri::parse)) else null
     }
 
-    override fun onCleared() {
-        closed = true
-        if (!_state.value.saving) deleteResults() // a save that is still running cleans up itself
-    }
+    override fun onLeft() = folder.clear()
 
-    fun add(uris: List<Uri>) = viewModelScope.launch {
+    fun add(uris: List<Uri>) = scope.launch {
         val have = _state.value.items.mapTo(HashSet()) { it.uri }
         val fresh = uris.filter { have.add(it.toString()) }
         val room = MAX_PICTURES - _state.value.items.size
@@ -119,7 +107,7 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
     fun setOptions(options: ImageOptions) {
         handle[OPTIONS] = arrayOf(options.size.name, options.format.name, options.quality.name, options.maxKb, options.keepDate.toString())
         // Results made with other choices would be misleading.
-        deleteResults()
+        folder.clear()
         _state.update { s -> s.copy(options = options, items = s.items.map { it.copy(outcome = null, saved = false) }) }
     }
 
@@ -127,7 +115,7 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
         if (_state.value.running) return
         _state.update { it.copy(running = true) }
         val previous = work
-        work = viewModelScope.launch {
+        work = scope.launch {
             previous?.join() // after a cancel, the picture it was on may still be stopping
             process()
         }
@@ -142,65 +130,34 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
         val job = _state.value.options.job()
         for (item in _state.value.items) {
             if (item.outcome != null) continue // already done before a cancel
-            val outcome = ImageWork.run(context, Uri.parse(item.uri), item.name, job, dir)
+            val outcome = ImageWork.run(context, Uri.parse(item.uri), item.name, job, folder.dir)
             _state.update { s -> s.copy(items = s.items.map { if (it.uri == item.uri) it.copy(outcome = outcome) else it }) }
         }
         _state.update { it.copy(running = false) }
     }
 
-    fun saveToGallery() = save("Saved to ${GallerySaver.FOLDER}") { file, mime ->
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && GallerySaver.saveToGallery(context, file, mime)
-    }
-
-    /** Android may have closed Folio behind the folder picker; then the results are made again first. */
-    fun saveToFolder(tree: Uri) = save("Saved") { file, mime -> GallerySaver.saveToFolder(context, tree, file, mime) }
-
-    /** Saves what isn't saved yet, so trying again after a full disk adds no second copies. Goes on if the user leaves. */
-    private fun save(success: String, write: (File, String) -> Boolean) {
-        if (_state.value.saving) return
+    /** To the gallery, or to the folder [tree] on phones older than Android 10. Saves what isn't saved yet. */
+    fun save(tree: Uri? = null) = launchSave {
         _state.update { it.copy(saving = true) }
-        viewModelScope.launch {
-            try {
-                if (!_state.value.finished) {
-                    start()
-                    work?.join()
-                    if (!_state.value.finished) return@launch // cancelled
-                }
-                withContext(NonCancellable) { saveResults(success, write) }
-            } finally {
-                _state.update { it.copy(saving = false) }
-                if (closed) deleteResults()
-            }
+        loading?.join() // Android may have closed Folio behind the folder picker; then the results are made again first
+        if (!_state.value.finished) {
+            start()
+            work?.join()
         }
-    }
-
-    private suspend fun saveResults(success: String, write: (File, String) -> Boolean) {
-        val mime = _state.value.options.format.mime
-        val pending = _state.value.unsaved
-        var saved = 0
-        withContext(Dispatchers.IO) {
-            for (item in pending) {
-                if (!write(item.done!!.file, mime)) continue
-                saved++
-                _state.update { s -> s.copy(items = s.items.map { if (it.uri == item.uri) it.copy(saved = true) else it }) }
-            }
+        val s = _state.value
+        val message = if (!s.finished || s.unsaved.isEmpty()) null
+        else savePictures(context, s.unsaved.map { it.done!!.file }, s.options.format.mime, tree) { file ->
+            _state.update { now -> now.copy(items = now.items.map { if (it.done?.file == file) it.copy(saved = true) else it }) }
         }
-        val message = when {
-            saved == pending.size && saved > 0 -> if (saved == 1) success else "$success: $saved pictures"
-            saved == 0 -> "Folio couldn't save there. Check the free space on your phone."
-            else -> "Saved $saved of ${pending.size} pictures. Check the free space on your phone."
-        }
-        if (closed) Toast.makeText(context, message, Toast.LENGTH_LONG).show() else _state.update { it.copy(message = message) }
+        _state.update { it.copy(saving = false, message = message ?: it.message) }
+        message
     }
 
     fun share(activity: Context) {
         val files = _state.value.results.map { Uri.fromFile(it.file) }
-        shared = shared || files.isNotEmpty()
-        if (files.isNotEmpty()) Sharing.shareMultiple(activity, files, _state.value.options.format.mime)
-    }
-
-    private fun deleteResults() {
-        if (!shared) dir.deleteRecursively()
+        if (files.isEmpty()) return
+        folder.keepShared()
+        Sharing.shareMultiple(activity, files, _state.value.options.format.mime)
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }

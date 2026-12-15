@@ -76,7 +76,7 @@ fun ImageToolsScreen(onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     // The document picker, not the photo picker: it gives the real file names, which the results keep.
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) vm.add(uris) }
-    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree -> if (tree != null) vm.saveToFolder(tree) }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree -> if (tree != null) vm.save(tree) }
 
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); vm.messageShown() }
@@ -91,7 +91,7 @@ fun ImageToolsScreen(onBack: () -> Unit) {
         onOptions = vm::setOptions,
         onStart = vm::start,
         onCancel = vm::cancel,
-        onSave = { if (GallerySaver.canSaveDirectly) vm.saveToGallery() else folder.launch(null) },
+        onSave = { if (GallerySaver.canSaveDirectly) vm.save() else folder.launch(null) },
         onShare = { vm.share(context) },
     )
 }
@@ -237,15 +237,7 @@ private fun ActionBar(state: ImageToolsState, onStart: () -> Unit, onCancel: () 
                 state.finished -> {
                     val left = state.unsaved.size
                     PillButton("Share", onShare, style = PillStyle.Outline, enabled = state.results.isNotEmpty() && !state.saving)
-                    PillButton(
-                        when {
-                            state.results.isNotEmpty() && left == 0 -> "Saved"
-                            count == 1 -> "Save"
-                            left < state.results.size -> "Save $left more"
-                            else -> "Save all"
-                        },
-                        onSave, enabled = left > 0 && !state.saving,
-                    )
+                    PillButton(saveLabel(state.results.size, left), onSave, enabled = left > 0 && !state.saving)
                 }
                 else -> PillButton("Start", onStart, enabled = state.options.limitProblem == null && !state.saving)
             }

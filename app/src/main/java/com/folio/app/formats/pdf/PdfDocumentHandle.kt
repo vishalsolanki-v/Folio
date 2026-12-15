@@ -49,7 +49,18 @@ class PdfDocumentHandle private constructor(
         private const val PROBED_PAGES = 5
 
         /** Opens [uri]. Throws [NeedsPassword] for encrypted files (and wrong passwords), anything else = damaged/unreadable. */
-        suspend fun open(context: Context, uri: Uri, password: String?): PdfDocumentHandle = withContext(pdfium) {
+        suspend fun open(context: Context, uri: Uri, password: String?): PdfDocumentHandle {
+            // Opening can't be interrupted. When the caller is cancelled meanwhile, it never gets the result: close it here.
+            var opened: PdfDocumentHandle? = null
+            try {
+                return openNow(context, uri, password) { opened = it }
+            } catch (e: CancellationException) {
+                opened?.close()
+                throw e
+            }
+        }
+
+        private suspend fun openNow(context: Context, uri: Uri, password: String?, onOpened: (PdfDocumentHandle) -> Unit) = withContext(pdfium) {
             val fd = seekableDescriptor(context, uri)
             try {
                 val doc = core.newDocument(fd, password)
@@ -58,7 +69,7 @@ class PdfDocumentHandle private constructor(
                     doc.close()
                     error("No pages")
                 }
-                PdfDocumentHandle(doc, fd, sizes)
+                PdfDocumentHandle(doc, fd, sizes).also(onOpened)
             } catch (e: PdfPasswordException) {
                 runCatching { fd.close() }
                 throw NeedsPassword(wrongPassword = password != null)

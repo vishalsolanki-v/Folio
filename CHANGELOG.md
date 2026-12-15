@@ -14,6 +14,8 @@ What changed in each Folio release. The newest is at the top. Each entry is also
   Pictures/Folio.
 - **Pictures to PDF** (Home → Tools, or the More menu of a picture): up to 100 photos or scans in one PDF, in the order
   you drag them. A4, Letter or the picture's own shape, with no margin unless you want one.
+- **PDF to pictures** (Home → Tools, or the More menu of a PDF): save all pages or some ("1-3, 7") as JPG or PNG, at 150
+  or 300 dpi, into Pictures/Folio.
 - **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. With more space, bigger files from
   WhatsApp or email stay in Recents too.
 
