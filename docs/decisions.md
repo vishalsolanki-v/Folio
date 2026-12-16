@@ -2,6 +2,7 @@
 
 One line each: what, why.
 
+- Post-1.0.1 (2026-12-16): Widgets choose their layout by size (`Room`, `ToolGrid`), down to one cell. Each Quick tools widget keeps its own tools in DataStore (`widgetTools.<id>`); id 0 holds the choice for the next one added from Settings.
 - Post-1.0.1 (2026-12-16): Widgets are plain `AppWidgetProvider` + `RemoteViews`. Glance depends on WorkManager, whose manifest adds permissions (`WidgetTest.appAsksForNoPermissions` guards this). The page and page count live on the `recent` row (database version 3), next to the content-keyed `reading` table, so renaming, removing and clearing need no extra code to keep the widget right. Widget and shortcut intents carry only an action name, because `MainActivity` is exported.
 - Post-1.0.1 (2026-12-16): The welcome guide is the first screen of a plain start until it is finished, skipped, or a tool is tried from it. It never appears when a file is opened from another app or a widget is tapped. People updating from 1.0.1 see it once, because the tools are new to them as well.
 - Post-1.0.1 (2026-12-15): debug builds use the application ID suffix `.debug` and the name "Folio debug", so they install beside the released app and the instrumented tests can't clear a real install's Recents.

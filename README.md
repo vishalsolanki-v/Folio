@@ -79,7 +79,7 @@ On the home screen, or in the More menu of an open file. Each one makes a new fi
 
 - Recents with search, filters, sort, pins and multi-select
 - PDFs and slides open where you left off, and a home screen widget takes you back there in one tap
-- A Quick tools widget, and the same tools when you hold the app icon
+- A Quick tools widget with the tools you choose, as small as an app icon if you like, and shortcuts when you hold the app icon
 - Folders you add yourself, and new text files from the home screen
 - Light, Sepia and Dark paper for documents; Light, Dark and Black app themes
 - Share, rename, or open with another app, from the viewer or from Recents

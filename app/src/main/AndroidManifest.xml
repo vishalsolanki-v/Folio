@@ -115,6 +115,18 @@
             </intent-filter>
         </activity>
 
+        <!-- Which tools a Quick tools widget shows. Opened by Android for the home screen, and from Settings. -->
+        <activity
+            android:name=".widget.ToolsWidgetActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:label="@string/widget_tools"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Home screen widgets. Only Android itself sends to these. -->
         <receiver
             android:name=".widget.ContinueWidget"

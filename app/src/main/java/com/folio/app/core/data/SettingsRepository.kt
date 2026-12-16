@@ -11,6 +11,7 @@ import com.folio.app.core.designsystem.Paper
 import com.folio.app.core.designsystem.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -73,6 +74,16 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setWordWrap(value: Boolean) = store.edit { it[Keys.wordWrap] = value }
     suspend fun setLineNumbers(value: Boolean) = store.edit { it[Keys.lineNumbers] = value }
     suspend fun setHideNameInWidget(value: Boolean) = store.edit { it[Keys.hideNameInWidget] = value }
+    /** What a Quick tools widget shows, by name; null when it was never chosen. Id 0 is for the next one added. */
+    suspend fun widgetTools(id: Int): List<String>? =
+        store.data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }.first()[widgetKey(id)]?.split(',')
+
+    /** Gives a widget that has none its own copy of [tools]. In one step, so it can't overwrite what is being chosen. */
+    suspend fun keepWidgetTools(id: Int, tools: List<String>) = store.edit { if (widgetKey(id) !in it) it[widgetKey(id)] = tools.joinToString(",") }
+    suspend fun setWidgetTools(id: Int, tools: List<String>) = store.edit { it[widgetKey(id)] = tools.joinToString(",") }
+    suspend fun forgetWidgets(ids: IntArray) = store.edit { p -> ids.forEach { p.remove(widgetKey(it)) } }
+    private fun widgetKey(id: Int) = stringPreferencesKey("widgetTools.$id")
+
     suspend fun setWelcomeSeen(value: Boolean) = store.edit { it[Keys.welcomeSeen] = value }
 }
 

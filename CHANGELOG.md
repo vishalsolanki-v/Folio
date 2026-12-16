@@ -6,8 +6,8 @@ What changed in each Folio release. The newest is at the top. Each entry is also
 ## Unreleased (planned as 1.1.0)
 
 Folio can now do everyday jobs with your files, not only open them: five offline tools for pictures and PDFs, plus
-bookmarks, continue reading and home screen widgets. Still no permissions, no internet and nothing collected. Every tool makes a new file and
-leaves the original as it is. Install it over 1.0.1: your Recents, pins, folders and settings stay.
+bookmarks, continue reading and home screen widgets. Still no permissions, no internet and nothing collected. Every tool
+makes a new file and leaves the original as it is. Install it over 1.0.1: your Recents, pins, folders and settings stay.
 
 ### New tools
 
@@ -38,14 +38,17 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 
 - **Continue reading widget:** your last PDF or presentation, the page you are on and how far that is. One tap opens it
   there. You can hide the file's name, and it isn't offered for the lock screen.
-- **Quick tools widget:** one tap to a form photo, resizing, pictures to PDF or PDF pages.
+- **Quick tools widget:** the tools you use most, one tap away. Choose which ones when you add it, even just one, and add
+  a second widget for others.
+- Both widgets can be made as small as an app icon, and show as much as fits.
 - **Hold the Folio icon** for the same tools, and for Continue reading once there is something to continue.
 - **A short welcome guide** when you first open Folio. Skip it whenever you like, or try a tool straight from it. It is
   shown once after this update too, and stays in Settings → About.
 
 ### New in settings
 
-- **Home screen:** add either widget from here, if your home screen app allows it, and hide file names in widgets.
+- **Home screen:** add either widget from here, if your home screen app allows it, change the tools on one you have, and
+  hide file names in widgets.
 
 - **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. A single file may now take a quarter of
   that, which is 75 MB unless you change it (it was 25 MB), so bigger files from WhatsApp or email stay in Recents too.
@@ -91,8 +94,8 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - No new library and no new permission. `pdfiumandroid-core`, already part of the PDF library, is now named as a
   dependency of its own.
 - Pages are removed by PDFium. `PdfLeftovers` then cuts what they left behind and has PDFium save once more.
-- Tests: 184 unit tests and 111 on a phone, including widgets, page removal, crop maths, saving after leaving a screen, and
-  Android closing the app behind the save dialog.
+- Tests: 188 unit tests and 113 on a phone, including widgets, page removal, crop maths, saving after
+  leaving a screen, and Android closing the app behind the save dialog.
 
 ## 1.0.1 (25 November 2026)
 

@@ -4,7 +4,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.DrawableRes
-import androidx.annotation.IdRes
 import androidx.annotation.StringRes
 import com.folio.app.MainActivity
 import com.folio.app.R
@@ -13,19 +12,23 @@ import com.folio.app.navigation.ExamPhoto
 import com.folio.app.navigation.ImageTools
 import com.folio.app.navigation.MakePdf
 import com.folio.app.navigation.PdfPages
+import com.folio.app.navigation.PdfToImages
 
 /**
  * What a widget button or an app icon shortcut asks [MainActivity] to do. Only the name travels in the intent:
- * MainActivity is open to other apps, and none of them should be able to pick the file.
+ * MainActivity is open to other apps, and none of them should be able to pick the file. The names are also what
+ * widgets are stored with, so they can't be changed.
  *
+ * @param shortcut its icon behind the app icon, where there is room for five; null leaves it out
  * @param route the tool to open; null for [Continue], whose file is looked up when it is tapped
  */
-enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon: Int, val route: Any?, @IdRes val button: Int?) {
-    Continue(R.string.widget_continue, R.drawable.shortcut_continue, null, null),
-    FormPhoto(R.string.tool_form_photo, R.drawable.shortcut_form_photo, ExamPhoto(), R.id.widget_form_photo),
-    Resize(R.string.tool_resize, R.drawable.shortcut_resize, ImageTools(), R.id.widget_resize),
-    PicturesToPdf(R.string.tool_make_pdf, R.drawable.shortcut_make_pdf, MakePdf(), R.id.widget_make_pdf),
-    Pages(R.string.tool_pdf_pages, R.drawable.shortcut_pdf_pages, PdfPages(), R.id.widget_pdf_pages);
+enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon: Int, @DrawableRes val shortcut: Int?, val route: Any?) {
+    Continue(R.string.widget_continue, R.drawable.ic_bookmark, R.drawable.shortcut_continue, null),
+    FormPhoto(R.string.tool_form_photo, R.drawable.ic_id_card, R.drawable.shortcut_form_photo, ExamPhoto()),
+    Resize(R.string.tool_resize, R.drawable.ic_crop, R.drawable.shortcut_resize, ImageTools()),
+    PicturesToPdf(R.string.tool_make_pdf, R.drawable.ic_picture_as_pdf, R.drawable.shortcut_make_pdf, MakePdf()),
+    Pages(R.string.tool_pdf_pages, R.drawable.ic_content_copy, R.drawable.shortcut_pdf_pages, PdfPages()),
+    PdfToPictures(R.string.tool_pdf_to_pictures, R.drawable.ic_image, null, PdfToImages());
 
     fun intent(context: Context): Intent = Intent(context, MainActivity::class.java)
         .setAction(Intent.ACTION_VIEW) // shortcuts must have one
@@ -39,6 +42,12 @@ enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon: Int, val
 
     companion object {
         private const val EXTRA = "homeAction"
+
+        /** What a Quick tools widget can show, in this order. */
+        val tools: List<HomeAction> = entries.filter { it.route != null }
+
+        /** On a widget nobody chose tools for. */
+        val usual: List<HomeAction> = listOf(FormPhoto, Resize, PicturesToPdf, Pages)
 
         /** Null for a normal start, and for one Android repeats from the recent apps list. */
         fun from(intent: Intent?): HomeAction? {

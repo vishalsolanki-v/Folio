@@ -37,14 +37,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.folio.app.R
 import com.folio.app.Support
 import com.folio.app.widget.ContinueWidget
-import com.folio.app.widget.ToolsWidget
+import com.folio.app.widget.HomeAction
+import com.folio.app.widget.ToolsWidgetActivity
 import com.folio.app.appContainer
 import com.folio.app.core.files.LocalCopies
 import com.folio.app.core.data.Settings
@@ -55,6 +59,7 @@ import com.folio.app.core.designsystem.ThemeMode
 import com.folio.app.core.designsystem.components.ConfirmDialog
 import com.folio.app.core.designsystem.components.FilterChipsRow
 import com.folio.app.core.designsystem.components.FolioTopBar
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -114,7 +119,16 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
     val homeScreen = appContainer().homeScreen
     if (remember { homeScreen.canOffer }) {
         ClickRow("Add the Continue reading widget", onClick = { homeScreen.offer(ContinueWidget::class.java) })
-        ClickRow("Add the Quick tools widget", onClick = { homeScreen.offer(ToolsWidget::class.java) })
+        ClickRow("Add the Quick tools widget", onClick = { context.startActivity(ToolsWidgetActivity.intent(context)) })
+    }
+    // Read again on coming back, when one may have been added, changed or removed.
+    var toolWidgets by remember { mutableStateOf(emptyMap<Int, List<HomeAction>>()) }
+    LifecycleResumeEffect(Unit) {
+        val job = lifecycleScope.launch { toolWidgets = homeScreen.toolWidgets() }
+        onPauseOrDispose { job.cancel() }
+    }
+    toolWidgets.forEach { (id, tools) ->
+        ClickRow("Change the tools on a widget", supporting = tools.map { stringResource(it.label) }.joinToString(), chevron = true, onClick = { context.startActivity(ToolsWidgetActivity.intent(context, id)) })
     }
     SwitchRow("Hide file names in widgets", "The Continue reading widget then shows only the page number.", s.hideNameInWidget, vm::setHideNameInWidget)
 
@@ -230,14 +244,17 @@ private fun SwitchRow(title: String, supporting: String?, checked: Boolean, onCh
 }
 
 @Composable
-private fun ClickRow(title: String, value: String? = null, chevron: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun ClickRow(title: String, value: String? = null, supporting: String? = null, chevron: Boolean = false, onClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (value != null) Text(value, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (chevron) Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

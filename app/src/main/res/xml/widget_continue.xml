@@ -5,7 +5,7 @@
     android:initialLayout="@layout/widget_continue"
     android:minWidth="180dp"
     android:minHeight="40dp"
-    android:minResizeWidth="110dp"
+    android:minResizeWidth="40dp"
     android:minResizeHeight="40dp"
     android:previewImage="@mipmap/ic_launcher"
     android:previewLayout="@layout/widget_continue_preview"

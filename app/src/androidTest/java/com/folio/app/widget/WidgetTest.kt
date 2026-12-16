@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ShortcutManager
 import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.RemoteViews
@@ -62,20 +63,61 @@ class WidgetTest {
         return view
     }
 
-    @Test fun continueWidgetShowsTheBook() {
-        val view = draw(continueViews(app, ContinueReading("Book.pdf", "Page 42 of 310", 42, 310)))
+    private val wide = Room(340, 80)
+    private val icon = Room(64, 72)
+
+    @Test fun continueWidgetShowsTheBookAtEverySize() {
+        val reading = ContinueReading("Book.pdf", "Page 42 of 310", 42, 310)
+        val view = draw(continueViews(app, reading, wide))
         assertEquals("Book.pdf", view.findViewById<TextView>(R.id.widget_title).text.toString())
         assertEquals("Page 42 of 310", view.findViewById<TextView>(R.id.widget_place).text.toString())
-        val bar = view.findViewById<ProgressBar>(R.id.widget_progress)
-        assertEquals(listOf(View.VISIBLE, 42, 310), listOf(bar.visibility, bar.progress, bar.max))
+        val small = draw(continueViews(app, reading, icon))
+        assertEquals("42 / 310", small.findViewById<TextView>(R.id.widget_place).text.toString())
+        for (bar in listOf(view, small).map { it.findViewById<ProgressBar>(R.id.widget_progress) }) {
+            assertEquals(listOf(View.VISIBLE, 42, 310), listOf(bar.visibility, bar.progress, bar.max))
+        }
     }
 
-    @Test fun emptyWidgetAndPreviewAndToolsDraw() {
-        val empty = draw(continueViews(app, ContinueReading.of(null, hideName = false)))
-        assertEquals(View.GONE, empty.findViewById<View>(R.id.widget_progress).visibility)
+    @Test fun emptyWidgetAndPreviewsDraw() {
+        for (room in listOf(wide, icon)) {
+            val empty = draw(continueViews(app, ContinueReading.of(null, hideName = false), room))
+            assertEquals(View.GONE, empty.findViewById<View>(R.id.widget_progress).visibility)
+        }
         draw(RemoteViews(app.packageName, R.layout.widget_continue_preview))
-        val tools = draw(toolsViews(app))
-        HomeAction.entries.mapNotNull { it.button }.forEach { assertTrue(tools.findViewById<View>(it).hasOnClickListeners()) }
+        draw(RemoteViews(app.packageName, R.layout.widget_tools_preview))
+    }
+
+    private fun buttons(view: View): List<String> = when {
+        view.hasOnClickListeners() -> listOf(view.contentDescription.toString())
+        view is ViewGroup -> (0 until view.childCount).flatMap { buttons(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    @Test fun toolsWidgetShowsWhatWasChosenAndFits() {
+        assertEquals(listOf("Form photo", "Resize", "Make PDF", "PDF pages", "PDF to image"), buttons(draw(toolsViews(app, HomeAction.tools, wide))))
+        assertEquals(listOf("Resize"), buttons(draw(toolsViews(app, listOf(HomeAction.Resize), icon))))
+        assertEquals(listOf("Form photo"), buttons(draw(toolsViews(app, HomeAction.tools, icon))))
+        assertEquals(5, buttons(draw(toolsViews(app, HomeAction.tools, Room(160, 160)))).size)
+    }
+
+    @Test fun eachWidgetKeepsItsOwnTools() = runBlocking {
+        val settings = app.container.settings
+        val items = app.container.homeScreen
+        val ids = intArrayOf(0, 9001, 9002)
+        val before = settings.widgetTools(0)
+        try {
+            settings.forgetWidgets(ids)
+            assertEquals(HomeAction.usual, items.toolsOn(9001))
+            items.setTools(9001, listOf(HomeAction.Pages))
+            items.setTools(0, listOf(HomeAction.Resize)) // for the next one
+            assertEquals(listOf(HomeAction.Pages), items.toolsOn(9001))
+            assertEquals(listOf(HomeAction.Resize), items.toolsOn(9002))
+            items.forget(intArrayOf(9001))
+            assertNull(settings.widgetTools(9001))
+        } finally {
+            settings.forgetWidgets(ids)
+            before?.let { settings.setWidgetTools(0, it) }
+        }
     }
 
     /** Glance or WorkManager would bring some in. */
