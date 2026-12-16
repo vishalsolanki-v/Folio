@@ -235,7 +235,7 @@ class PdfToImagesViewModel(private val container: AppContainer, private val hand
             s.locked -> "Type the PDF's password, then save again."
             s.unsaved.isEmpty() || (remade && !s.finished) -> s.message // cancelled, or the message says what went wrong
             else -> {
-                val saved = savePictures(context, s.unsaved.map { it.file }, s.options.format.mime, tree) { file ->
+                val saved = saveFiles(context, s.unsaved.map { it.file }, s.options.format.mime, tree) { file ->
                     _state.update { now -> now.copy(results = now.results.map { if (it.file == file) it.copy(saved = true) else it }) }
                 }
                 listOfNotNull(s.message.takeIf { remade }, saved).joinToString(" ")

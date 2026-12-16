@@ -146,7 +146,7 @@ class ImageToolsViewModel(private val container: AppContainer, private val handl
         }
         val s = _state.value
         val message = if (!s.finished || s.unsaved.isEmpty()) null
-        else savePictures(context, s.unsaved.map { it.done!!.file }, s.options.format.mime, tree) { file ->
+        else saveFiles(context, s.unsaved.map { it.done!!.file }, s.options.format.mime, tree) { file ->
             _state.update { now -> now.copy(items = now.items.map { if (it.done?.file == file) it.copy(saved = true) else it }) }
         }
         _state.update { it.copy(saving = false, message = message ?: it.message) }

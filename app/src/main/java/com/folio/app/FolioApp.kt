@@ -26,7 +26,8 @@ class FolioApp : Application() {
         // Android 14+ rejects a whole ZIP if any entry name contains "..". Folio lists such archives and refuses only
         // those entries itself (ZipSafety), so it opts out of the platform check.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ZipPathValidator.clearCallback()
-        thread(name = "folio-cache-clean", priority = Thread.MIN_PRIORITY) { CacheCleaner.clean(cacheDir) }
+        val started = System.currentTimeMillis()
+        thread(name = "folio-cache-clean", priority = Thread.MIN_PRIORITY) { CacheCleaner.clean(cacheDir, started) }
     }
 }
 

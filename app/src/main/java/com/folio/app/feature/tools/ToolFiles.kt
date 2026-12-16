@@ -19,6 +19,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -87,7 +91,11 @@ abstract class SavingViewModel(private val appContext: Context) : ViewModel() {
     /** Like viewModelScope, but it stays open until a running save is done. */
     protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var saving = false
-    private var left = false
+    private val left = MutableStateFlow(false)
+
+    /** Waits inside a save for something only the user can do. Null when they leave the screen instead. */
+    protected suspend fun <T : Any> awaitUser(values: Flow<T>, what: (T) -> Boolean): T? =
+        combine(values, left) { value, gone -> if (gone) null else value }.first { it == null || what(it) }
 
     /** Runs [save], which returns what to tell the user. The screen shows that itself, unless it is gone by then. */
     protected fun launchSave(save: suspend () -> String?) {
@@ -96,16 +104,16 @@ abstract class SavingViewModel(private val appContext: Context) : ViewModel() {
         scope.launch {
             try {
                 val message = save()
-                if (left && message != null) Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+                if (left.value && message != null) Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
             } finally {
                 saving = false
-                if (left) close()
+                if (left.value) close()
             }
         }
     }
 
     final override fun onCleared() {
-        left = true
+        left.value = true
         if (!saving) close()
     }
 
@@ -119,10 +127,11 @@ abstract class SavingViewModel(private val appContext: Context) : ViewModel() {
 }
 
 /**
- * Saves finished pictures to the gallery, or to the folder [tree] on phones older than Android 10. [onSaved] gets each
- * one as it lands, so trying again after a full disk adds no second copies. Returns what to tell the user.
+ * Saves finished files to the phone's own folder for them, or to the folder [tree] on phones older than Android 10.
+ * [onSaved] gets each one as it lands, so trying again after a full disk adds no second copies. [noun] is what several
+ * are called. Returns what to tell the user.
  */
-internal suspend fun savePictures(context: Context, files: List<File>, mime: String, tree: Uri?, onSaved: (File) -> Unit): String {
+internal suspend fun saveFiles(context: Context, files: List<File>, mime: String, tree: Uri?, noun: String = "pictures", onSaved: (File) -> Unit): String {
     val saved = withContext(Dispatchers.IO) {
         files.count { file ->
             val done = when {
@@ -134,11 +143,11 @@ internal suspend fun savePictures(context: Context, files: List<File>, mime: Str
             done
         }
     }
-    val success = if (tree == null) "Saved to ${GallerySaver.FOLDER}" else "Saved"
+    val success = if (tree == null) "Saved to ${GallerySaver.folder(mime)}" else "Saved"
     return when (saved) {
         0 -> "Folio couldn't save there. Check the free space on your phone."
-        files.size -> if (saved == 1) success else "$success: $saved pictures"
-        else -> "Saved $saved of ${files.size} pictures. Check the free space on your phone."
+        files.size -> if (saved == 1) success else "$success: $saved $noun"
+        else -> "Saved $saved of ${files.size} $noun. Check the free space on your phone."
     }
 }
 

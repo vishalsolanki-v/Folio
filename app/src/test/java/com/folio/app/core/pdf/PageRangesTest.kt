@@ -19,4 +19,11 @@ class PageRangesTest {
     @Test fun anythingElseIsRefused() {
         for (text in listOf("0", "11", "3-11", "4-2", "a", "1-2-3", "-3", ",", "99999999999", "1.5")) assertNull(text, PageRanges.parse(text, 10))
     }
+
+    @Test fun writesWhatItReads() {
+        assertEquals("1-3, 7", PageRanges.format(listOf(6, 2, 0, 1, 2)))
+        assertEquals("1-2, 4, 6-7", PageRanges.format(setOf(0, 1, 3, 5, 6)))
+        assertEquals("", PageRanges.format(emptyList()))
+        assertEquals(listOf(0, 2, 3, 9), PageRanges.parse(PageRanges.format(listOf(9, 3, 2, 0)), 10))
+    }
 }

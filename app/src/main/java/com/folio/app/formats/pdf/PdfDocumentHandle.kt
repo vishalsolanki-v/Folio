@@ -6,19 +6,24 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.folio.app.core.files.CacheCleaner
+import com.folio.app.core.pdf.PdfLeftovers
 import com.folio.app.core.viewer.ContentsEntry
 import io.legere.pdfiumandroid.PdfDocument
 import io.legere.pdfiumandroid.PdfiumCore
 import io.legere.pdfiumandroid.api.PdfPasswordException
+import io.legere.pdfiumandroid.api.PdfWriteCallback
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import java.io.Closeable
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 
 /** The page size in PDF points (1/72 inch), after the page's own rotation. */
@@ -37,6 +42,7 @@ class PdfMatch(val page: Int, val rects: List<RectF>)
 class PdfDocumentHandle private constructor(
     private val doc: PdfDocument,
     private val fd: ParcelFileDescriptor,
+    private val password: String?,
     val pages: List<PageSize>,
 ) : Closeable {
 
@@ -74,7 +80,7 @@ class PdfDocumentHandle private constructor(
                     doc.close()
                     error("No pages")
                 }
-                PdfDocumentHandle(doc, fd, sizes).also(onOpened)
+                PdfDocumentHandle(doc, fd, password, sizes).also(onOpened)
             } catch (e: PdfPasswordException) {
                 runCatching { fd.close() }
                 throw NeedsPassword(wrongPassword = password != null)
@@ -82,6 +88,26 @@ class PdfDocumentHandle private constructor(
                 runCatching { fd.close() }
                 throw e
             }
+        }
+
+        private fun reopen(file: File, password: String?, use: (PdfDocument) -> Unit) =
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd -> core.newDocument(fd, password).use(use) }
+
+        private fun write(doc: PdfDocument, file: File, flags: Int) {
+            var problem: IOException? = null
+            val saved = file.outputStream().buffered(64 * 1024).use { out ->
+                doc.saveAsCopy(object : PdfWriteCallback {
+                    override fun WriteBlock(data: ByteArray?): Int = try { // called from native code, so it must not throw
+                        out.write(data ?: ByteArray(0))
+                        1
+                    } catch (e: IOException) {
+                        problem = e
+                        0
+                    }
+                }, flags)
+            }
+            problem?.let { throw it }
+            check(saved) { "PDFium couldn't save" }
         }
 
         /**
@@ -202,6 +228,42 @@ class PdfDocumentHandle private constructor(
             }
         }
         matches
+    }
+
+    /**
+     * Writes a new PDF to [out] with only the pages [keep], in their old order. Text stays text, and a password stays.
+     * Nothing of the other pages is left inside ([PdfLeftovers]). Returns false when that couldn't be checked for
+     * pictures. Throws [IOException] when it can't be written, anything else = can't be done.
+     */
+    suspend fun copyPages(keep: Set<Int>, out: File): Boolean = withContext(pdfium) {
+        val first = File(out.path + CacheCleaner.UNFINISHED)
+        val plain = File(out.path + ".plain" + CacheCleaner.UNFINISHED)
+        try {
+            check(!closed) { "closed" }
+            fd.dup().use { again ->
+                core.newDocument(again, password).use { copy ->
+                    for (page in copy.getPageCount() - 1 downTo 0) if (page !in keep) { ensureActive(); copy.deletePage(page) }
+                    write(copy, first, PdfDocument.FPDF_NO_INCREMENTAL)
+                    // What is left over can only be read without the encryption; the cuts then go into the encrypted file.
+                    if (PdfLeftovers.isEncrypted(first)) write(copy, plain, PdfDocument.FPDF_REMOVE_SECURITY)
+                }
+            }
+            val found = withContext(Dispatchers.IO) { // PDFium isn't needed for this, so pages can be drawn meanwhile
+                PdfLeftovers.find(if (plain.exists()) plain else first) { ensureActive() }.also {
+                    plain.delete()
+                    PdfLeftovers.blank(first, it.cuts)
+                }
+            }
+            reopen(first, password) { write(it, out, PdfDocument.FPDF_NO_INCREMENTAL) }
+            reopen(out, password) { check(it.getPageCount() == keep.size) { "${it.getPageCount()} pages instead of ${keep.size}" } }
+            !found.unchecked
+        } catch (e: Throwable) {
+            out.delete()
+            throw e
+        } finally {
+            first.delete()
+            plain.delete()
+        }
     }
 
     /** Closes on the PDFium thread without waiting (after any queued work), so it is safe to call from onDispose. */

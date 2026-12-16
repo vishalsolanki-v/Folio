@@ -25,4 +25,11 @@ object PageRanges {
         }
         return pages.toList().ifEmpty { null }
     }
+
+    /** Writes page indexes the way [parse] reads them: 0, 1, 2, 6 is "1-3, 7". */
+    fun format(pages: Collection<Int>): String {
+        val runs = ArrayList<IntRange>()
+        for (page in pages.toSortedSet()) if (runs.lastOrNull()?.last == page - 1) runs[runs.lastIndex] = runs.last().first..page else runs += page..page
+        return runs.joinToString { if (it.first == it.last) "${it.first + 1}" else "${it.first + 1}-${it.last + 1}" }
+    }
 }

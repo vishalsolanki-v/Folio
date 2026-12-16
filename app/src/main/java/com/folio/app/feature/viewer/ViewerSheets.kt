@@ -60,6 +60,7 @@ internal fun MoreSheet(
     onImageTools: (() -> Unit)? = null,
     onMakePdf: (() -> Unit)? = null,
     onPdfToImages: (() -> Unit)? = null,
+    onPdfPages: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onPrint: () -> Unit,
     onPaper: (Paper) -> Unit,
@@ -84,6 +85,7 @@ internal fun MoreSheet(
         onImageTools?.let { SheetRow(R.drawable.ic_image, "Resize or convert", { onDismiss(); it() }, supporting = "Smaller file, JPG, PNG or WebP") }
         onMakePdf?.let { SheetRow(R.drawable.ic_picture_as_pdf, "Make a PDF", { onDismiss(); it() }, supporting = "Add more pictures if you like") }
         onPdfToImages?.let { SheetRow(R.drawable.ic_image, "Save pages as pictures", { onDismiss(); it() }, supporting = "JPG or PNG, all pages or some") }
+        onPdfPages?.let { SheetRow(R.drawable.ic_content_copy, "Extract, delete or split pages", { onDismiss(); it() }, supporting = "Makes a new PDF") }
         onExamPhoto?.let { SheetRow(R.drawable.ic_id_card, "Resize for a form", { onDismiss(); it() }, supporting = "Exact pixels and KB") }
         if (canRename && onRename != null) {
             SheetRow(R.drawable.ic_rename, "Rename", { onDismiss(); onRename() })

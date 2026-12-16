@@ -16,6 +16,10 @@ What changed in each Folio release. The newest is at the top. Each entry is also
   you drag them. A4, Letter or the picture's own shape, with no margin unless you want one.
 - **PDF to pictures** (Home → Tools, or the More menu of a PDF): save all pages or some ("1-3, 7") as JPG or PNG, at 150
   or 300 dpi, into Pictures/Folio.
+- **PDF pages** (Home → Tools, or the More menu of a PDF): extract the pages you need, delete the ones you don't, or split
+  a PDF into smaller ones. Tap pages or type "1-3, 7". Text stays text, a password stays, and the original is never
+  changed. Folio also takes out what a deleted page usually leaves hidden in a file, such as what was typed into its form
+  fields, its chapter title and its pictures. Chapters, attachments and some links aren't copied.
 - **Bookmarks in PDFs**: tap the bookmark button to mark a page, and name, open or remove your marks from the list. A
   book's own chapters are listed next to them. Bookmarks belong to the file's content, so they stay when you rename or
   move it, or get it again.

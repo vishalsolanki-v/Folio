@@ -20,7 +20,7 @@ import com.folio.app.core.designsystem.components.SheetRow
 
 /** Small offline jobs for files. Each tool makes a new file and leaves the original alone. */
 @Composable
-fun ToolsScreen(onBack: () -> Unit, onExamPhoto: () -> Unit, onImageTools: () -> Unit, onMakePdf: () -> Unit, onPdfToImages: () -> Unit) {
+fun ToolsScreen(onBack: () -> Unit, onExamPhoto: () -> Unit, onImageTools: () -> Unit, onMakePdf: () -> Unit, onPdfToImages: () -> Unit, onPdfPages: () -> Unit) {
     Scaffold(topBar = { FolioTopBar("Tools", onBack = onBack) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = Spacing.contentMaxWidth).verticalScroll(rememberScrollState())) {
@@ -28,6 +28,7 @@ fun ToolsScreen(onBack: () -> Unit, onExamPhoto: () -> Unit, onImageTools: () ->
                 SheetRow(R.drawable.ic_image, "Resize and convert pictures", onImageTools, supporting = "Smaller files, or JPG, PNG and WebP, many at once")
                 SheetRow(R.drawable.ic_picture_as_pdf, "Pictures to PDF", onMakePdf, supporting = "Photos or scans in one PDF, in the order you want")
                 SheetRow(R.drawable.ic_image, "PDF to pictures", onPdfToImages, supporting = "Save pages as JPG or PNG")
+                SheetRow(R.drawable.ic_content_copy, "PDF pages", onPdfPages, supporting = "Extract, delete or split pages")
                 Text(
                     "Everything happens on this phone. Your original files are never changed.",
                     style = MaterialTheme.typography.bodySmall,
