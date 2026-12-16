@@ -3,40 +3,55 @@
 What changed in each Folio release. The newest is at the top. Each entry is also the text of its
 [GitHub release](https://github.com/vishalsolanki-v/Folio/releases).
 
-## Unreleased
+## Unreleased (planned as 1.1.0)
 
-### New
+Folio can now do everyday jobs with your files, not only open them: five offline tools for pictures and PDFs, plus
+bookmarks and continue reading. Still no permissions, no internet and nothing collected. Every tool makes a new file and
+leaves the original as it is. Install it over 1.0.1: your Recents, pins, folders and settings stay.
 
-- **Photo and signature for forms** (Home → Tools, or the More menu of a picture): crop to a form's exact pixels and
-  get a JPG inside its KB limits. Saves a new file; the original is never changed.
-- **Resize and convert pictures** (Home → Tools, or the More menu of a picture): up to 50 at once, to JPG, PNG or WebP,
-  smaller in pixels or under a KB limit. Any of them can be cropped, freely or to a shape such as square or 4:3, and
-  rotated. File names and dates stay, location is left out, and results go to
-  Pictures/Folio.
-- **Pictures to PDF** (Home → Tools, or the More menu of a picture): up to 100 photos or scans in one PDF, in the order
-  you drag them. A4, Letter or the picture's own shape, with no margin unless you want one.
-- **PDF to pictures** (Home → Tools, or the More menu of a PDF): save all pages or some ("1-3, 7") as JPG or PNG, at 150
-  or 300 dpi, into Pictures/Folio.
-- **PDF pages** (Home → Tools, or the More menu of a PDF): extract the pages you need, delete the ones you don't, or split
-  a PDF into smaller ones. Tap pages or type "1-3, 7". Text stays text, a password stays, and the original is never
-  changed. Folio also takes out what a deleted page usually leaves hidden in a file, such as what was typed into its form
-  fields, its chapter title and its pictures. Chapters, attachments and some links aren't copied.
-- **Bookmarks in PDFs**: tap the bookmark button to mark a page, and name, open or remove your marks from the list. A
+### New tools
+
+Open them from **Tools** on the home screen, or from the More menu of an open picture or PDF.
+
+- **Photo and signature for forms:** crop to a form's exact pixels and get a JPG inside its KB limits. There are buttons
+  for common sizes, or type your own. Check the numbers against your form, because limits change.
+- **Resize and convert pictures:** up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit. Crop any
+  of them, freely or to a shape such as square or 4:3, rotate it, and pinch to zoom for an exact crop. File names and
+  dates stay, and location is left out. Results go to Pictures/Folio.
+- **Pictures to PDF:** up to 100 photos or scans in one PDF, in the order you drag them. A4, Letter or the picture's own
+  shape, with no margin unless you want one.
+- **PDF to pictures:** save all pages or some ("1-3, 7") as JPG or PNG, at 150 or 300 dpi, into Pictures/Folio.
+- **PDF pages:** extract the pages you need, delete the ones you don't, or split a PDF into smaller ones. Tap pages or
+  type "1-3, 7". Text stays text, and a password stays. Folio also takes out what a deleted page usually leaves hidden in
+  a file, such as what was typed into its form fields, its chapter title and its pictures. If it can't check a PDF fully,
+  it tells you.
+
+### New in reading
+
+- **Bookmarks in PDFs:** tap the bookmark button to mark a page, and name, open or remove your marks from the list. A
   book's own chapters are listed next to them. Bookmarks belong to the file's content, so they stay when you rename or
   move it, or get it again.
-- **PDFs and slides open where you left off**, with a button back to page 1.
-- **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. With more space, bigger files from
-  WhatsApp or email stay in Recents too.
+- **PDFs and slides open where you left off,** with a button back to page 1.
+- **Go to page** is now in the More menu of a PDF.
+
+### New in settings
+
+- **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. A single file may now take a quarter of
+  that, which is 75 MB unless you change it (it was 25 MB), so bigger files from WhatsApp or email stay in Recents too.
+  Folio stops keeping copies while your phone has less than 500 MB free.
 
 ### Fixed
 
+- **Word files and web pages no longer hide the top bar.** On some phones the page was painted over Back, Search and
+  the menu.
 - **Renaming can no longer lock Folio out of a file.** From Android 12, renaming a single file in the phone's storage
   takes away the app's access to it, so the file stopped opening from Recents. Folio now tells you to add the file's
   folder first, and renames it from there with access kept. On older Android it keeps access directly.
-- **Word files and web pages no longer hide the top bar.** On some phones the page was painted over Back, Search and
-  the menu.
 - **Opening a file again from another app no longer weakens a saved one.** If a file you picked or pinned arrived again
   from WhatsApp or email, Folio could lose its lasting access to it. The saved one now stays.
+- **A private copy is no longer lost when a newer one can't be made,** for example because the phone is full.
+- **Files you open and close straight away are always listed in Recents.**
+- **A PDF you leave while it is still opening no longer stays in memory.**
 
 ### Changed
 
@@ -45,6 +60,27 @@ What changed in each Folio release. The newest is at the top. Each entry is also
 - **PDF: the page number steps aside** two seconds after you stop scrolling, so it no longer covers text.
 - **Word:** tighter spacing throughout, and tables no longer have an empty box beside them.
 - **Markdown:** headings and paragraphs are spaced evenly.
+- **"Clear recents and copies"** also forgets the pages you stopped at. Bookmarks and added folders stay.
+- **The privacy policy** now lists everything Folio remembers on your phone, and what clearing removes.
+
+### Good to know
+
+- A new PDF made from some pages has no chapters or attachments, and some links inside it no longer work.
+- A picture can be used only once in a PDF you make, and pages can be extracted but not put in a new order.
+- If another app changes and saves a PDF, its content is different, so its bookmarks and last page don't carry over.
+- Going back to 1.0.1 means uninstalling first, which clears Recents, bookmarks and settings.
+
+### For developers
+
+- The database is now version 2. It adds the tables `bookmark` and `reading` and leaves the others alone; the migration
+  has a test with real version 1 rows.
+- Debug builds install next to the released app, as "Folio debug" (`online.vishalsolanki.folio.debug`), so tests can't
+  touch a real install.
+- No new library and no new permission. `pdfiumandroid-core`, already part of the PDF library, is now named as a
+  dependency of its own.
+- Pages are removed by PDFium. `PdfLeftovers` then cuts what they left behind and has PDFium save once more.
+- Tests: 179 unit tests and 99 on a phone, including page removal, crop maths, saving after leaving a screen, and
+  Android closing the app behind the save dialog.
 
 ## 1.0.1 (25 November 2026)
 
