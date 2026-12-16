@@ -49,7 +49,7 @@ The reasons behind each technical choice are in [docs/decisions.md](docs/decisio
 
 ## What is done
 
-15 commits after 1.0.1. At the last check, 145 unit tests and 84 tests on a real phone (a OnePlus) passed.
+At the last check, 166 unit tests and 91 tests on a real phone (a OnePlus) passed.
 
 **New tools** (Home → Tools, or the More menu of an open file)
 
@@ -59,6 +59,7 @@ The reasons behind each technical choice are in [docs/decisions.md](docs/decisio
 | Resize and convert pictures | Up to 50 at once, to JPG, PNG or WebP, with an optional KB limit. Removes the location |
 | Pictures to PDF | Up to 100 pictures, dragged into order |
 | PDF to pictures | All pages or some, at 150 or 300 dpi |
+| PDF pages | Extract, delete or split. Takes out what a deleted page leaves hidden in the file |
 
 **Better reading**
 
@@ -83,21 +84,20 @@ Details are in [CHANGELOG.md](CHANGELOG.md).
 - [ ] Merge to `main`, then sign with the release key, which is kept on another computer.
 - [ ] Upgrade a phone from the real 1.0.1 and check that Recents survive. The database changes for the first time. The
       upgrade has an automatic test, but a signed build should be checked too.
-- [ ] **Correct the [privacy policy](docs/privacy-policy.md) and the README.** Both say "Clear recents and copies"
-      deletes everything Folio keeps. With this release it keeps bookmarks, so that would no longer be true. They should
-      also say that bookmarks and last pages are stored on the phone.
-- [ ] Update the README's feature list and the screenshots.
+- [x] Correct the [privacy policy](docs/privacy-policy.md) and the README: what "Clear recents and copies" keeps, and
+      that bookmarks and last pages are stored on the phone.
+- [x] Update the README's feature list.
+- [ ] Update the README's screenshots.
 - [ ] Test on Android 8 or 9. Saving pictures works differently there and has not been tried.
 - [ ] Bring down PDF memory use: about 360 MB after very fast scrolling, against our own target of 250 MB.
 
 **Features**
 
-1. Extract, split and delete PDF pages (next)
-2. Crop and rotate one picture in the resize tool
-3. Merge and compress PDFs (a library has to be chosen first)
-4. Fill and sign PDF forms
-5. Read aloud, with the phone's own offline voices
-6. Buttons named after exams, once we have the official notices
+1. Crop and rotate one picture in the resize tool (next)
+2. Merge and compress PDFs (a library has to be chosen first)
+3. Fill and sign PDF forms
+4. Read aloud, with the phone's own offline voices
+5. Buttons named after exams, once we have the official notices
 
 Older quality work, such as accessibility and Excel details, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -184,7 +184,7 @@ feature. Nothing that is free today should become paid.
 
 1. Release the fixes, or everything as 1.1.0.
 2. Open the Play account and start the 14-day closed test. Nothing else has a fixed waiting time.
-3. During the test, finish extract, split and delete pages, and prepare the listing.
+3. During the test, prepare the listing.
 4. Publish, with the form photo tool as the headline.
 5. Put up the first three help pages and the first video.
 6. Read every review for a month, then choose the next feature from what people ask for.

@@ -95,7 +95,8 @@ licensee passing, every format opening on API 26 and 37.
 - Is all user data encrypted in transit? Folio itself has no network access. The system share sheet can transfer a
   user-selected file to another app; assess the relevant Play Console answer for that user-initiated flow.
 - Do you provide a way for users to request that their data is deleted? Data stays on the device; Settings →
-  "Clear recents and copies" removes everything Folio keeps, and uninstalling removes the rest.
+  "Clear recents and copies" removes Recents, private copies and last pages. Bookmarks and added folders can be removed
+  one by one, and uninstalling removes everything.
 
 ## 6. Privacy policy
 

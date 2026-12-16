@@ -6,7 +6,7 @@
 
 **Open any file. Offline. Nothing collected.**
 
-A free Android app that opens PDFs, Word, Excel, PowerPoint, text, code, images, music, video and ZIP files, and edits the text ones. No ads, no account, and no internet permission.
+A free Android app that opens PDFs, Word, Excel, PowerPoint, text, code, images, music, video and ZIP files, edits the text ones, and does everyday PDF and picture jobs. No ads, no account, and no internet permission.
 
 [![Version](https://img.shields.io/badge/version-1.0.1-1f6feb)](https://github.com/vishalsolanki-v/Folio/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white)](#download)
@@ -42,9 +42,9 @@ These aren't settings you have to trust. Folio is built this way:
 |---|---|
 | 🚫 **No internet permission** | `INTERNET` and `ACCESS_NETWORK_STATE` are removed from the merged manifest. Android itself stops Folio from going online. |
 | 🔐 **No permissions at all** | No storage access. Folio sees only the files you open with it, pick in it, or the folders you add yourself. |
-| 📵 **Nothing collected** | No account, analytics, ads or crash-reporting service. Your Recents and settings live only on your phone. |
+| 📵 **Nothing collected** | No account, analytics, ads or crash-reporting service. Your Recents, bookmarks and settings live only on your phone. |
 | ✉️ **Feedback is opt-in** | "Send feedback" and the crash prompt open a draft in *your* email app. You read it, edit it, or bin it. |
-| 🧹 **One-tap cleanup** | Settings → *Clear recents and copies* deletes everything Folio keeps. Uninstalling removes the rest. |
+| 🧹 **One-tap cleanup** | Settings → *Clear recents and copies* deletes your Recents, the private copies and the pages you stopped at. Bookmarks and added folders stay until you remove them. Uninstalling removes everything. |
 
 The full policy is in [`docs/privacy-policy.md`](docs/privacy-policy.md).
 
@@ -52,7 +52,7 @@ The full policy is in [`docs/privacy-policy.md`](docs/privacy-policy.md).
 
 | Type | Formats | Editable |
 |---|---|:---:|
-| 📄 Documents | PDF (search, zoom, passwords), Word `.docx` | |
+| 📄 Documents | PDF (search, zoom, passwords, bookmarks, chapters), Word `.docx` | |
 | 📊 Spreadsheets | Excel `.xlsx`, CSV, TSV | CSV, TSV |
 | 📽️ Presentations | PowerPoint `.pptx`, with an outline view | |
 | 📝 Text and notes | TXT, Markdown, logs, subtitles, contacts `.vcf`, calendar `.ics` | ✅ |
@@ -63,9 +63,22 @@ The full policy is in [`docs/privacy-policy.md`](docs/privacy-policy.md).
 
 **Folio edits only what it can't break.** Text, Markdown, CSV, code and web pages get an Edit button, with drafts that survive a crash. Word, Excel and PowerPoint stay view-only, so their layout never gets damaged.
 
+## Tools that work offline
+
+On the home screen, or in the More menu of an open file. Each one makes a new file and never changes the original.
+
+| Tool | What it does |
+|---|---|
+| **Photo and signature for forms** | Crops to a form's exact pixels and keeps the JPG inside its KB limits |
+| **Resize and convert pictures** | Up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit |
+| **Pictures to PDF** | Up to 100 photos or scans in one PDF, in the order you drag them |
+| **PDF to pictures** | All pages or some, as JPG or PNG at 150 or 300 dpi |
+| **PDF pages** | Extract, delete or split pages. Folio also takes out what a deleted page usually leaves hidden in the file |
+
 ### And the everyday stuff
 
 - Recents with search, filters, sort, pins and multi-select
+- PDFs and slides open where you left off
 - Folders you add yourself, and new text files from the home screen
 - Light, Sepia and Dark paper for documents; Light, Dark and Black app themes
 - Share, rename, or open with another app, from the viewer or from Recents
@@ -128,8 +141,8 @@ Kotlin and Jetpack Compose (Material 3), one app module plus a baseline-profile 
 
 ```
 app/src/main/java/com/folio/app/
-├── core/          data (Room, DataStore), design system, file access, shared viewer chrome
-├── feature/       home · folder · viewer · editor · settings
+├── core/          data (Room, DataStore), design system, file access, picture and PDF work, shared viewer chrome
+├── feature/       home · folder · viewer · editor · tools · settings
 ├── formats/       one package per file family (below)
 └── navigation/
 ```
