@@ -11,7 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -100,7 +100,12 @@ fun ErrorState(
             modifier = Modifier.widthIn(max = 320.dp),
         )
         Spacer(Modifier.height(Spacing.xl))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { actions() }
+        // A button that doesn't fit goes below the others, rather than being squeezed until its text breaks.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) { actions() }
     }
 }
 
@@ -137,6 +142,7 @@ private fun EmptyStatePreview() = PreviewSurface {
 private fun ErrorStatePreview() = PreviewSurface {
     ErrorState("This file looks damaged, so Folio can't show it.") {
         PillButton("Open with another app", {}, style = PillStyle.Tonal)
+        PillButton("File info", {}, style = PillStyle.Outline)
     }
 }
 

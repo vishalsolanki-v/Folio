@@ -69,6 +69,7 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - **A private copy is no longer lost when a newer one can't be made,** for example because the phone is full.
 - **Files you open and close straight away are always listed in Recents.**
 - **A PDF you leave while it is still opening no longer stays in memory.**
+- **Buttons on the "This file looks damaged" screen** no longer squeeze each other.
 
 ### Changed
 
@@ -98,7 +99,7 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - No new library and no new permission. `pdfiumandroid-core`, already part of the PDF library, is now named as a
   dependency of its own.
 - Pages are removed by PDFium. `PdfLeftovers` then cuts what they left behind and has PDFium save once more.
-- Tests: 204 unit tests and 120 on a phone, including the scanner, widgets, page removal, crop maths, saving after
+- Tests: 204 unit tests and 121 on a phone, including the scanner, widgets, page removal, crop maths, saving after
   leaving a screen, and Android closing the app behind the camera or the save dialog.
 
 ## 1.0.1 (25 November 2026)
