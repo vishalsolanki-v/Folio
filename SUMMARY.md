@@ -1,6 +1,7 @@
 # Folio: summary and plan
 
-_Written on 15 December 2026, on branch `feat/offline-tools` (not released yet)._
+_Started on 15 December 2026, last updated on 16 December 2026. Everything here is on the branch `feat/offline-tools` and
+will be version 1.1.0. It is not released yet._
 
 Folio is a free Android app that opens almost any file, offline, with no ads, no account and no permissions. This
 page explains why the current round of work started, what it made, what is left, and how Folio can find its users.
@@ -36,7 +37,8 @@ Folio already had no ads and no charges. What it lacked was the tools.
   The apps that do this are full of ads, so that tool came first.
 - **Keep every promise.** No internet, no permissions, no tracking, no watermark. Originals are never changed: every
   tool makes a new file.
-- **No new library unless it is needed.** None was added. Merging PDFs waits because it needs one.
+- **No new library unless it is needed.** None was added, not even for the scanner or the widgets. Merging PDFs waits
+  because it needs one.
 - **Don't guess facts that can hurt someone.** Websites disagree about exam photo limits, and we couldn't reach an
   official notice. The buttons name sizes, not exams, because a wrong limit could get a form rejected.
 - **Test on a real phone.** That found problems the computer could not: Word files covering the Back button, renaming
@@ -49,54 +51,95 @@ The reasons behind each technical choice are in [docs/decisions.md](docs/decisio
 
 ## What is done
 
-At the last check, 179 unit tests and 99 tests on a real phone (a OnePlus) passed.
+Version 1.1.0 is ready to be merged and signed. At the last check, 204 unit tests passed, and so did 121 tests on a real
+phone (a OnePlus). An update from 1.0.1 was rehearsed there too: Recents, pins, private copies, the theme and an unsaved
+edit all survived.
 
-**New tools** (Home → Tools, or the More menu of an open file)
+**Tools** (Home → Tools, or the More menu of an open file)
 
 | Tool | What it does |
 |---|---|
+| Scan a document | Photographs paper with the phone's own camera app, straightens it, removes shadows, makes one PDF |
 | Photo and signature for forms | Crops to exact pixels and lands inside the KB limits |
 | Resize and convert pictures | Up to 50 at once, to JPG, PNG or WebP, with an optional KB limit. Crops and rotates. Removes the location |
 | Pictures to PDF | Up to 100 pictures, dragged into order |
 | PDF to pictures | All pages or some, at 150 or 300 dpi |
 | PDF pages | Extract, delete or split. Takes out what a deleted page leaves hidden in the file |
 
-**Better reading**
+**Reading:** PDF bookmarks with names, the book's chapter list, files that reopen where you left off, trimmed PDF margins,
+and tighter Word and Markdown spacing.
 
-- PDF bookmarks with names, and the book's own chapter list
-- PDFs and slides reopen where you left off
-- Trimmed PDF margins, and tighter Word and Markdown spacing
-- A setting for how much space private copies may use, from 100 MB to 2 GB
+**Home screen:** a Continue reading widget, a Quick tools widget with the tools you choose (both as small as an app icon),
+shortcuts behind the Folio icon, and a short welcome guide.
 
-**Fixes for people on 1.0.1**
+**Settings:** how much space private copies may use, the widgets, and hiding file names in them.
 
-- Word files and web pages could cover the Back button and menu
-- Renaming a file could lock Folio out of it
-- Opening a file again from WhatsApp could weaken access to a saved one
+**Fixes for people on 1.0.1:** Word files and web pages covering the Back button, renaming that locked Folio out of a
+file, a second copy from WhatsApp weakening a saved one, lost private copies, and squeezed buttons on error screens.
 
-Details are in [CHANGELOG.md](CHANGELOG.md).
+### Every change, by commit
+
+In the order they were made, after 1.0.1 (`84aa291`). "On 1.0.1" says whether the commit can be cherry-picked onto the
+released version by itself. The first seven marked "yes" or "after" were also put together on 1.0.1: they build and pass
+their unit tests, so they could go out as a release with fixes only.
+
+| Commit | Change | Kind | On 1.0.1 |
+|---|---|---|---|
+| `8facb38` | Word and web pages stay inside their own area | Fix | yes |
+| `aaa9308` | No lost access after a rename or a duplicate open | Fix | yes |
+| `b2951c7` | PDF: blank margins trimmed, page number steps aside | Better | yes |
+| `9a02b01` | Word and Markdown: tighter, even spacing | Better | yes |
+| `5f966cb` | Debug builds install beside the released app | Build | yes |
+| `c3e5103` | Choose how much space private copies use | New | after `aaa9308` |
+| `8022776` | Photo and signature for forms | New tool | yes |
+| `6ce8e5e` | Changelog and decisions | Docs | |
+| `5502702` | PDF: pages measured ahead of the reader, Go to page in the menu | Fix | |
+| `d50f04d` | A failed private copy keeps the earlier one | Fix | yes |
+| `bec86cb` | Form photos: double taps and narrow KB ranges | Fix | |
+| `3a7c76c` | Resize and convert pictures | New tool | |
+| `0aa991f` | Pictures to PDF | New tool | |
+| `4fc08db` | PDF to pictures | New tool | |
+| `5f5d4f5` | Bookmarks, contents, continue reading. Database version 2 | New | |
+| `fca2787` | This summary | Docs | |
+| `3dc091b` | PDF pages: extract, delete, split | New tool | |
+| `1cdd70a` | Privacy policy and README match the app | Docs | |
+| `7aa08e2` | Crop and rotate in the resize tool | New | |
+| `a6f56a3` | Full changelog | Docs | |
+| `68a7bcf` | Widgets, icon shortcuts, welcome guide. Database version 3 | New | |
+| `6aaadc8` | Widgets as small as an icon, with chosen tools | New | |
+| `8ff6391` | Scan a document | New tool | |
+| `15b8d59` | Buttons on error screens no longer squeeze each other | Fix | yes, except its changelog line |
+| the next one | Version 1.1.0: release notes, screenshots, this summary, release helper | Release | |
+
+Where to look for what:
+
+- **What changed for people using Folio:** [CHANGELOG.md](CHANGELOG.md)
+- **Why it was built that way:** [docs/decisions.md](docs/decisions.md)
+- **How to release it:** [docs/release.md](docs/release.md) and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)
 
 ## What is pending
 
-**Before the next release**
+**Before 1.1.0 goes out**
 
-- [ ] Choose what goes in. The three fixes can ship alone as 1.0.2. With the tools it should be called 1.1.0.
-- [ ] Merge to `main`, then sign with the release key, which is kept on another computer.
-- [ ] Upgrade a phone from the real 1.0.1 and check that Recents survive. The database changes for the first time. The
-      upgrade has an automatic test, but a signed build should be checked too.
-- [x] Correct the [privacy policy](docs/privacy-policy.md) and the README: what "Clear recents and copies" keeps, and
-      that bookmarks and last pages are stored on the phone.
-- [x] Update the README's feature list.
-- [ ] Update the README's screenshots.
+- [x] Choose what goes in: everything, as 1.1.0.
+- [x] Version number, release notes, README text and screenshots, privacy policy.
+- [x] Rehearse the update from 1.0.1, with both versions signed by the same test key.
+- [ ] Scan real paper. The scanner has only seen generated photos: the right page in 543 of 553.
 - [ ] Test on Android 8 or 9. Saving pictures works differently there and has not been tried.
 - [ ] Bring down PDF memory use: about 360 MB after very fast scrolling, against our own target of 250 MB.
+- [ ] Merge to `main`, then sign with the release key, which is kept on another computer.
+- [ ] Update a phone from the real, signed 1.0.1.
 
-**Features**
+**Ideas for later**
 
-1. Merge and compress PDFs (next; a library has to be chosen first)
-2. Fill and sign PDF forms
-3. Read aloud, with the phone's own offline voices
-4. Buttons named after exams, once we have the official notices
+1. Fill and sign PDF forms
+2. Merge, compress and password-protect PDFs (a library has to be chosen first)
+3. Hindi
+4. Read aloud, with the phone's own offline voices
+5. Buttons named after exams, once we have the official notices
+
+A second look at the Play Store on 16 December, at about 130 apps, found the loudest complaints about document scanners:
+page limits, watermarks and uploads. That is why the scanner went into 1.1.0.
 
 Older quality work, such as accessibility and Excel details, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -132,7 +175,7 @@ several security warnings.
 
 - **Name:** `Folio: PDF reader, file opener`
 - **Short description** (80 characters at most): `Open PDF, Word and more offline. Resize photos, make PDFs. No ads, no account.`
-- **First screenshots:** the form photo tool, a PDF book with bookmarks, a Word file, the Tools list, and Android's own
+- **First screenshots:** the form photo tool, the scanner, a PDF book with bookmarks, a Word file, the Tools list, and Android's own
   page showing "No permissions requested".
 - **No ranking claims** such as "best" or "#1". Google doesn't allow them.
 - **Test it:** Play can compare two versions of a listing for free.
@@ -181,10 +224,10 @@ feature. Nothing that is free today should become paid.
 
 ## What to do next, in order
 
-1. Release the fixes, or everything as 1.1.0.
+1. Release 1.1.0.
 2. Open the Play account and start the 14-day closed test. Nothing else has a fixed waiting time.
 3. During the test, prepare the listing.
-4. Publish, with the form photo tool as the headline.
+4. Publish, with the form photo tool and the scanner as the headlines.
 5. Put up the first three help pages and the first video.
 6. Read every review for a month, then choose the next feature from what people ask for.
 

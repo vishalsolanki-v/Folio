@@ -21,8 +21,13 @@ A free Android app that opens PDFs, Word, Excel, PowerPoint, text, code, images,
 </div>
 
 <p align="center">
-  <img src="https://www.vishalsolanki.online/apps/folio/screens/home.webp" alt="Folio home screen with search, filters, an added folder and recent files" width="19%" />
-  <img src="https://www.vishalsolanki.online/apps/folio/screens/pdf.webp" alt="A 200-page PDF open in Folio" width="19%" />
+  <img src="docs/screens/home.webp" alt="Folio home screen with a pinned PDF, recent files and the Tools button" width="19%" />
+  <img src="docs/screens/scan-corners.webp" alt="The scanner with the corners of a tilted form outlined in a photo" width="19%" />
+  <img src="docs/screens/scan-pages.webp" alt="Two scanned pages, straightened and cleaned, ready to become a PDF" width="19%" />
+  <img src="docs/screens/tools.webp" alt="The six offline tools" width="19%" />
+  <img src="docs/screens/bookmarks.webp" alt="A PDF book with its bookmarks" width="19%" />
+</p>
+<p align="center">
   <img src="https://www.vishalsolanki.online/apps/folio/screens/word.webp" alt="A Word report with headings, lists, a table and a picture" width="19%" />
   <img src="https://www.vishalsolanki.online/apps/folio/screens/excel.webp" alt="An Excel workbook with a sheet grid and sheet tabs" width="19%" />
   <img src="https://www.vishalsolanki.online/apps/folio/screens/markdown.webp" alt="A Markdown note in preview with a checklist, code and a table" width="19%" />

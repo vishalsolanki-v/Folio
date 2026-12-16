@@ -19,7 +19,7 @@ _The quality gate for every release. It adds checks on top of the steps in [`rel
 
 ## 2. Automated checks (must all pass)
 
-- [ ] `./gradlew testDebugUnitTest` passes (85+ tests at 1.0.0).
+- [ ] `./gradlew testDebugUnitTest` passes (204 tests at 1.1.0).
 - [ ] `./gradlew lintDebug` has no new errors.
 - [ ] `./gradlew :app:licensee` passes, and any new dependency's licence has been reviewed.
 - [ ] `./gradlew connectedDebugAndroidTest` passes on an **API 37** emulator and an **API 26** emulator. These tests wipe Folio's Recents (`HomeRemoveUndoTest`), so never run them on a personal phone.
@@ -46,6 +46,9 @@ On one real phone (a low-end one if possible) and the API 26 emulator:
 - [ ] Rename the output to `Folio-<version>.apk`.
 
 ## 5. Verify the artifact (all on the renamed APK)
+
+`tools/finish_release.py` (see release.md) does the signer, permissions, identity, alignment, metadata, size and SHA-256
+checks below and stops at the first that fails. They are listed for doing it by hand.
 
 - [ ] **Signer:** `$BT/apksigner verify --print-certs Folio-<version>.apk`. The certificate SHA-256 equals the expected value at the top. **If it shows `CN=Android Debug`, stop.**
 - [ ] **Signature schemes:** `apksigner verify --verbose` shows v2 as `true` (and v3, if it has been enabled).

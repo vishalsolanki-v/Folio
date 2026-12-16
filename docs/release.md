@@ -13,8 +13,10 @@ key to Play App Signing so existing installs keep updating.
 Each release:
 1. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
 2. `./gradlew testDebugUnitTest lintDebug assembleRelease` → `app/build/outputs/apk/release/app-release.apk`,
-   signed with the release key from `keystore.properties`. Rename to `Folio-<version>.apk`.
-3. `sha256sum Folio-<version>.apk`.
+   signed with the release key from `keystore.properties`.
+3. `python tools/finish_release.py app/build/outputs/apk/release/app-release.apk "<day month year>"` checks the APK (signer,
+   version, permissions, alignment), makes `Folio-<version>.apk`, and puts version, date, size and SHA-256 into the
+   README and the date into the changelog. Commit those two files.
 4. GitHub: new release tagged `v<version>`, attach the APK, paste the changelog and the SHA-256.
 5. Portfolio repo `src/data/apps.ts`: `version`, `size`, `sha256`, `released`, and a new `changelog` entry on top.
    The site's update notice ("Check for updates" in the app) compares against `version`.

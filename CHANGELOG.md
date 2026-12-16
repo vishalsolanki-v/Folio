@@ -3,7 +3,7 @@
 What changed in each Folio release. The newest is at the top. Each entry is also the text of its
 [GitHub release](https://github.com/vishalsolanki-v/Folio/releases).
 
-## Unreleased (planned as 1.1.0)
+## 1.1.0 (not released yet)
 
 Folio can now do everyday jobs with your files, not only open them: six offline tools for pictures and PDFs, plus
 bookmarks, continue reading and home screen widgets. Still no permissions, no internet and nothing collected. Every tool
@@ -18,16 +18,16 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
   Clean, Black and white or Photo. No watermark, nothing uploaded, and still no camera permission.
 - **Photo and signature for forms:** crop to a form's exact pixels and get a JPG inside its KB limits. There are buttons
   for common sizes, or type your own. Check the numbers against your form, because limits change.
-- **Resize and convert pictures:** up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit. Crop any
-  of them, freely or to a shape such as square or 4:3, rotate it, and pinch to zoom for an exact crop. File names and
-  dates stay, and location is left out. Results go to Pictures/Folio.
+- **Resize and convert pictures:** up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit. Crop
+  any of them, freely or to a shape such as square or 4:3, rotate it, and pinch to zoom for an exact crop. File names
+  and dates stay, and location is left out. Results go to Pictures/Folio.
 - **Pictures to PDF:** up to 100 photos or scans in one PDF, in the order you drag them. A4, Letter or the picture's own
   shape, with no margin unless you want one.
 - **PDF to pictures:** save all pages or some ("1-3, 7") as JPG or PNG, at 150 or 300 dpi, into Pictures/Folio.
 - **PDF pages:** extract the pages you need, delete the ones you don't, or split a PDF into smaller ones. Tap pages or
-  type "1-3, 7". Text stays text, and a password stays. Folio also takes out what a deleted page usually leaves hidden in
-  a file, such as what was typed into its form fields, its chapter title and its pictures. If it can't check a PDF fully,
-  it tells you.
+  type "1-3, 7". Text stays text, and a password stays. Folio also takes out what a deleted page usually leaves hidden
+  in a file, such as what was typed into its form fields, its chapter title and its pictures. If it can't check a PDF
+  fully, it tells you.
 
 ### New in reading
 
@@ -41,10 +41,10 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 
 - **Continue reading widget:** your last PDF or presentation, the page you are on and how far that is. One tap opens it
   there. You can hide the file's name, and it isn't offered for the lock screen.
-- **Quick tools widget:** the tools you use most, one tap away. Choose which ones when you add it, even just one, and add
-  a second widget for others.
+- **Quick tools widget:** the tools you use most, one tap away. Choose which ones when you add it, even just one, and
+  add a second widget for others.
 - Both widgets can be made as small as an app icon, and show as much as fits.
-- **Hold the Folio icon** for the same tools, and for Continue reading once there is something to continue.
+- **Hold the Folio icon** for four of the tools, and for Continue reading once there is something to continue.
 - **A short welcome guide** when you first open Folio. Skip it whenever you like, or try a tool straight from it. It is
   shown once after this update too, and stays in Settings → About.
 
@@ -52,15 +52,14 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 
 - **Home screen:** add either widget from here, if your home screen app allows it, change the tools on one you have, and
   hide file names in widgets.
-
-- **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. A single file may now take a quarter of
-  that, which is 75 MB unless you change it (it was 25 MB), so bigger files from WhatsApp or email stay in Recents too.
-  Folio stops keeping copies while your phone has less than 500 MB free.
+- **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. A single file may now take a quarter
+  of that, which is 75 MB unless you change it (it was 25 MB), so bigger files from WhatsApp or email stay in Recents
+  too. Folio stops keeping copies while your phone has less than 500 MB free.
 
 ### Fixed
 
-- **Word files and web pages no longer hide the top bar.** On some phones the page was painted over Back, Search and
-  the menu.
+- **Word files and web pages no longer hide the top bar.** On some phones the page was painted over Back, Search and the
+  menu.
 - **Renaming can no longer lock Folio out of a file.** From Android 12, renaming a single file in the phone's storage
   takes away the app's access to it, so the file stopped opening from Recents. Folio now tells you to add the file's
   folder first, and renames it from there with access kept. On older Android it keeps access directly.
@@ -73,17 +72,19 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 
 ### Changed
 
-- **PDF: "Trim margins"** (More menu, on by default) hides the blank printed margins so text is larger, and
-  a half-empty page only takes the space it needs. Nothing on a page is cut off, and printing is unchanged.
+- **PDF: "Trim margins"** (More menu, on by default) hides the blank printed margins so text is larger, and a half-empty
+  page only takes the space it needs. Nothing on a page is cut off, and printing is unchanged.
 - **PDF: the page number steps aside** two seconds after you stop scrolling, so it no longer covers text.
 - **Word:** tighter spacing throughout, and tables no longer have an empty box beside them.
 - **Markdown:** headings and paragraphs are spaced evenly.
-- **"Clear recents and copies"** also forgets the pages you stopped at and empties the widget. Bookmarks and added folders stay.
+- **"Clear recents and copies"** also forgets the pages you stopped at and empties the widget. Bookmarks and added
+  folders stay.
 - **The privacy policy** now lists everything Folio remembers on your phone, and what clearing removes.
 
 ### Good to know
 
-- The scanner may not find white paper on a white table. Set the corners yourself, or put something darker under the page.
+- The scanner may not find white paper on a white table. Set the corners yourself, or put something darker under the
+  page.
 - A new PDF made from some pages has no chapters or attachments, and some links inside it no longer work.
 - A picture can be used only once in a PDF you make, and pages can be extracted but not put in a new order.
 - If another app changes and saves a PDF, its content is different, so its bookmarks and last page don't carry over.
@@ -98,6 +99,8 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - Widgets use Android's own classes. Glance would bring in WorkManager, which adds permissions.
 - No new library and no new permission. `pdfiumandroid-core`, already part of the PDF library, is now named as a
   dependency of its own.
+- `tools/finish_release.py` checks a signed APK and fills in the README. [`SUMMARY.md`](https://github.com/vishalsolanki-v/Folio/blob/main/SUMMARY.md)
+  lists every commit of this release.
 - Pages are removed by PDFium. `PdfLeftovers` then cuts what they left behind and has PDFium save once more.
 - Tests: 204 unit tests and 121 on a phone, including the scanner, widgets, page removal, crop maths, saving after
   leaving a screen, and Android closing the app behind the camera or the save dialog.
