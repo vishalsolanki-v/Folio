@@ -60,6 +60,8 @@ class ImageToolsViewModelTest {
         return ImageToolsViewModel(app.container, SavedStateHandle(mapOf("pictures" to uris.toTypedArray()))).also { store.put("tools", it) }
     }
 
+    private fun uri(n: Int) = Uri.fromFile(File(dir, "$prefix-$n.jpg")).toString()
+
     private suspend fun ImageToolsViewModel.until(what: (ImageToolsState) -> Boolean) = withTimeout(60_000) { state.first(what) }
 
     private fun test(block: suspend () -> Unit) = runBlocking { withContext(Dispatchers.Main) { block() } }
@@ -89,6 +91,51 @@ class ImageToolsViewModelTest {
         assertFalse(vm.state.value.running)
         vm.start()
         assertTrue(vm.until { it.finished }.results.all { it.file.length() in 1..5_000 })
+    }
+
+    @Test fun croppingOnePictureMakesOnlyThatOneAgain() = test {
+        val vm = model(pictures = 2, side = 400)
+        vm.until { it.items.size == 2 }
+        vm.start()
+        val first = vm.until { it.finished }.items
+        vm.crop(uri(1))
+        vm.until { it.crop?.picture != null }
+        vm.turnCrop()
+        vm.closeCrop(keep = false) // changed nothing
+        assertEquals(first, vm.state.value.items)
+        vm.crop(uri(1))
+        vm.until { it.crop?.picture != null }
+        vm.shapeCrop(CropShape.W4H3)
+        vm.turnCrop()
+        assertEquals(CropShape.W3H4, vm.state.value.crop?.shape)
+        vm.closeCrop(keep = true)
+        vm.until { !it.finished }
+        vm.start()
+        val second = vm.until { it.finished }.items
+        assertTrue(first[0].outcome === second[0].outcome)
+        assertEquals(300 to 400, second[1].done!!.let { it.width to it.height })
+    }
+
+    /** What Android keeps when it closes Folio: the list, what was done to each picture, and the open crop screen. */
+    @Test fun editsAndTheOpenCropScreenComeBack() = test {
+        model(pictures = 2, side = 300) // only for its files
+        val edit = com.folio.app.core.image.PictureEdit(1, 0f, 0f, 0.5f, 1f)
+        val handle = SavedStateHandle(mapOf("pictures" to arrayOf(uri(0), uri(1)), "edits" to arrayOf("0 0.0 0.0 1.0 1.0", edit.store()), "crop" to arrayOf(uri(0), edit.store(), "Square")))
+        val vm = ImageToolsViewModel(app.container, handle).also { store.put("again", it) }
+        val s = vm.until { it.items.size == 2 && it.crop?.picture != null }
+        assertEquals(edit, s.items[1].edit)
+        assertEquals(edit, s.crop!!.edit)
+        assertEquals(CropShape.Square, s.crop.shape)
+        vm.closeCrop(keep = true)
+        vm.until { it.items[0].edit == edit }
+    }
+
+    @Test fun aPictureThatCantBeReadClosesTheCropScreen() = test {
+        val bad = File(dir, "$prefix-9.jpg").apply { writeText("nope") }
+        val vm = ImageToolsViewModel(app.container, SavedStateHandle(mapOf("pictures" to arrayOf(Uri.fromFile(bad).toString())))).also { store.put("bad", it) }
+        vm.until { it.items.size == 1 }
+        vm.crop(uri(9))
+        assertEquals("Folio couldn't read this picture.", vm.until { it.crop == null && it.message != null }.message)
     }
 
     @Test fun leavingDuringASaveStillSavesEverything() = test {

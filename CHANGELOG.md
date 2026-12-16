@@ -10,7 +10,8 @@ What changed in each Folio release. The newest is at the top. Each entry is also
 - **Photo and signature for forms** (Home → Tools, or the More menu of a picture): crop to a form's exact pixels and
   get a JPG inside its KB limits. Saves a new file; the original is never changed.
 - **Resize and convert pictures** (Home → Tools, or the More menu of a picture): up to 50 at once, to JPG, PNG or WebP,
-  smaller in pixels or under a KB limit. File names and dates stay, location is left out, and results go to
+  smaller in pixels or under a KB limit. Any of them can be cropped, freely or to a shape such as square or 4:3, and
+  rotated. File names and dates stay, location is left out, and results go to
   Pictures/Folio.
 - **Pictures to PDF** (Home → Tools, or the More menu of a picture): up to 100 photos or scans in one PDF, in the order
   you drag them. A4, Letter or the picture's own shape, with no margin unless you want one.

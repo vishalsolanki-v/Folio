@@ -13,31 +13,55 @@ import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import kotlin.math.ceil
 
 /** Bitmap work shared by the image tools. Never touches the original file. */
 object Pictures {
     /** Reads [uri] upright (phones store most portrait photos sideways), at most about [maxSide] px. Null if unreadable. */
-    suspend fun load(context: Context, uri: Uri, maxSide: Int = 4096): Bitmap? = load(context, uri) { longest ->
-        generateSequence(1) { it * 2 }.first { longest / it <= maxSide }
+    suspend fun load(context: Context, uri: Uri, maxSide: Int = 4096): Bitmap? = load(context, uri) { width, height ->
+        generateSequence(1) { it * 2 }.first { maxOf(width, height) / it <= maxSide }
+    }
+
+    /** Like [load], but with at most [pixels] in all, so a long screenshot can still be read. */
+    suspend fun loadWithin(context: Context, uri: Uri, pixels: Int): Bitmap? = load(context, uri) { width, height ->
+        generateSequence(1) { it * 2 }.first { (width / it).toLong() * (height / it) <= pixels }
     }
 
     /** Like [load], but at least [side] px on the longest side when the picture has that many, for a sharp reduction. */
-    suspend fun loadAtLeast(context: Context, uri: Uri, side: Int): Bitmap? = load(context, uri) { longest ->
-        generateSequence(1) { it * 2 }.first { longest / (it * 2) < side }
+    suspend fun loadAtLeast(context: Context, uri: Uri, side: Int): Bitmap? = load(context, uri) { width, height ->
+        generateSequence(1) { it * 2 }.first { maxOf(width, height) / (it * 2) < side }
     }
 
     /** An upright picture with at least the pixels it needs, and the exact size it should become. */
     class Source(val bitmap: Bitmap, val width: Int, val height: Int)
 
-    /** Reads [uri] upright for [resize], decoding no more than needed. Null if unreadable. */
-    suspend fun loadFor(context: Context, uri: Uri, resize: Resize): Source? {
+    /** Reads [uri] upright, turns and crops it as [edit] says, for [resize]. Decodes no more than needed. Null if unreadable. */
+    suspend fun loadFor(context: Context, uri: Uri, resize: Resize, edit: PictureEdit = PictureEdit()): Source? {
         val (storedWidth, storedHeight) = size(context, uri) ?: return null
-        val (width, height) = resize.of(storedWidth, storedHeight)
-        val bitmap = loadAtLeast(context, uri, maxOf(width, height)) ?: return null
-        // From the stored size, not the decoded one, which may already be a reduced copy. Turned pictures swap sides.
-        val turned = (bitmap.width > bitmap.height) != (storedWidth > storedHeight)
-        return if (turned) Source(bitmap, height, width) else Source(bitmap, width, height)
+        val part = edit.beforeTurning()
+        /** How long the whole picture's longest side has to be, for the part to have enough pixels. */
+        fun side(width: Int, height: Int): Int {
+            val area = part.area(width, height)
+            val (w, h) = resize.of(area.width, area.height)
+            if (!edit.cropped) return maxOf(w, h)
+            return ceil(maxOf(width, height) * maxOf(w.toFloat() / area.width, h.toFloat() / area.height)).toInt()
+        }
+        // Whether the stored picture lies on its side isn't known yet, so enough for both.
+        val bitmap = loadAtLeast(context, uri, maxOf(side(storedWidth, storedHeight), side(storedHeight, storedWidth))) ?: return null
+        val (fullWidth, fullHeight) = upright(bitmap, storedWidth, storedHeight)
+        val (width, height) = edit.size(fullWidth, fullHeight).let { (w, h) -> resize.of(w, h) }
+        if (edit.turns == 0 && !edit.cropped) return Source(bitmap, width, height)
+        val cut = withContext(Dispatchers.Default) {
+            val area = part.area(bitmap.width, bitmap.height)
+            Bitmap.createBitmap(bitmap, area.left, area.top, area.width, area.height, Matrix().apply { postRotate(90f * edit.turns) }, true)
+        }
+        if (cut !== bitmap) bitmap.recycle()
+        return Source(cut, width, height)
     }
+
+    /** The full size of the picture that [loaded], perhaps a reduced copy, shows upright. Turned pictures swap sides. */
+    fun upright(loaded: Bitmap, storedWidth: Int, storedHeight: Int): Pair<Int, Int> =
+        if ((loaded.width > loaded.height) != (storedWidth > storedHeight)) storedHeight to storedWidth else storedWidth to storedHeight
 
     /** Width and height as stored (before any EXIF turn), or null if unreadable. */
     suspend fun size(context: Context, uri: Uri): Pair<Int, Int>? = withContext(Dispatchers.IO) {
@@ -54,11 +78,11 @@ object Pictures {
         return bounds.outWidth to bounds.outHeight
     }
 
-    private suspend fun load(context: Context, uri: Uri, sampleFor: (longest: Int) -> Int): Bitmap? = withContext(Dispatchers.IO) {
+    private suspend fun load(context: Context, uri: Uri, sampleFor: (width: Int, height: Int) -> Int): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
             val resolver = context.contentResolver
             val (width, height) = storedSize(context, uri)
-            val options = BitmapFactory.Options().apply { inSampleSize = sampleFor(maxOf(width, height)) }
+            val options = BitmapFactory.Options().apply { inSampleSize = sampleFor(width, height) }
             val stored = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return@runCatching null
             val orientation = runCatching {
                 resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }

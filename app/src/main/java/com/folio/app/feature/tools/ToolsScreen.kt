@@ -25,7 +25,7 @@ fun ToolsScreen(onBack: () -> Unit, onExamPhoto: () -> Unit, onImageTools: () ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = Spacing.contentMaxWidth).verticalScroll(rememberScrollState())) {
                 SheetRow(R.drawable.ic_id_card, "Photo and signature for forms", onExamPhoto, supporting = "Exact pixels and KB for exam and job applications")
-                SheetRow(R.drawable.ic_image, "Resize and convert pictures", onImageTools, supporting = "Smaller files, or JPG, PNG and WebP, many at once")
+                SheetRow(R.drawable.ic_image, "Resize and convert pictures", onImageTools, supporting = "Smaller, cropped or rotated, as JPG, PNG or WebP")
                 SheetRow(R.drawable.ic_picture_as_pdf, "Pictures to PDF", onMakePdf, supporting = "Photos or scans in one PDF, in the order you want")
                 SheetRow(R.drawable.ic_image, "PDF to pictures", onPdfToImages, supporting = "Save pages as JPG or PNG")
                 SheetRow(R.drawable.ic_content_copy, "PDF pages", onPdfPages, supporting = "Extract, delete or split pages")

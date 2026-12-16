@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -175,6 +176,7 @@ private fun CropPreview(state: ExamPhotoState, onMove: (Float, Float, Float) -> 
                         .aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 1f)
                         .background(androidx.compose.ui.graphics.Color.White)
                         .border(Spacing.hairline, MaterialTheme.colorScheme.outline)
+                        .systemGestureExclusion() // a wide preview reaches the side of the screen, where a drag would mean Back
                         .pointerInput(Unit) {
                             detectTransformGestures { _, pan, zoom, _ -> move(pan.x / size.width, pan.y / size.height, zoom) }
                         }

@@ -49,14 +49,14 @@ The reasons behind each technical choice are in [docs/decisions.md](docs/decisio
 
 ## What is done
 
-At the last check, 166 unit tests and 91 tests on a real phone (a OnePlus) passed.
+At the last check, 179 unit tests and 99 tests on a real phone (a OnePlus) passed.
 
 **New tools** (Home → Tools, or the More menu of an open file)
 
 | Tool | What it does |
 |---|---|
 | Photo and signature for forms | Crops to exact pixels and lands inside the KB limits |
-| Resize and convert pictures | Up to 50 at once, to JPG, PNG or WebP, with an optional KB limit. Removes the location |
+| Resize and convert pictures | Up to 50 at once, to JPG, PNG or WebP, with an optional KB limit. Crops and rotates. Removes the location |
 | Pictures to PDF | Up to 100 pictures, dragged into order |
 | PDF to pictures | All pages or some, at 150 or 300 dpi |
 | PDF pages | Extract, delete or split. Takes out what a deleted page leaves hidden in the file |
@@ -93,11 +93,10 @@ Details are in [CHANGELOG.md](CHANGELOG.md).
 
 **Features**
 
-1. Crop and rotate one picture in the resize tool (next)
-2. Merge and compress PDFs (a library has to be chosen first)
-3. Fill and sign PDF forms
-4. Read aloud, with the phone's own offline voices
-5. Buttons named after exams, once we have the official notices
+1. Merge and compress PDFs (next; a library has to be chosen first)
+2. Fill and sign PDF forms
+3. Read aloud, with the phone's own offline voices
+4. Buttons named after exams, once we have the official notices
 
 Older quality work, such as accessibility and Excel details, is in [docs/ROADMAP.md](docs/ROADMAP.md).
 

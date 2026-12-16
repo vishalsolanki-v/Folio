@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -65,6 +68,7 @@ import com.folio.app.core.designsystem.components.PillStyle
 import com.folio.app.core.files.GallerySaver
 import com.folio.app.core.image.ImageWork
 import com.folio.app.core.image.OutputFormat
+import com.folio.app.core.image.PictureEdit
 
 /** Resize, convert or compress up to 50 pictures at once. */
 @Composable
@@ -81,12 +85,19 @@ fun ImageToolsScreen(onBack: () -> Unit) {
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); vm.messageShown() }
     }
+    val list = rememberLazyListState() // out here, so it is where it was after the crop screen
+    state.crop?.let { crop ->
+        CropScreen(crop, onChange = vm::changeCrop, onShape = vm::shapeCrop, onTurn = vm::turnCrop, onReset = vm::resetCrop, onCancel = { vm.closeCrop(keep = false) }, onDone = { vm.closeCrop(keep = true) })
+        return
+    }
     ImageToolsContent(
         state = state,
+        list = list,
         imageLoader = container.imageLoader,
         snackbar = snackbar,
         onBack = onBack,
         onAdd = { pick.launch(arrayOf("image/*")) },
+        onCrop = vm::crop,
         onRemove = vm::remove,
         onOptions = vm::setOptions,
         onStart = vm::start,
@@ -99,10 +110,12 @@ fun ImageToolsScreen(onBack: () -> Unit) {
 @Composable
 internal fun ImageToolsContent(
     state: ImageToolsState,
+    list: LazyListState,
     imageLoader: ImageLoader,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onAdd: () -> Unit,
+    onCrop: (String) -> Unit,
     onRemove: (String) -> Unit,
     onOptions: (ImageOptions) -> Unit,
     onStart: () -> Unit,
@@ -124,15 +137,15 @@ internal fun ImageToolsContent(
             if (state.items.isEmpty()) {
                 EmptyState(
                     title = "Make pictures smaller",
-                    body = "Resize, compress or change the format of up to ${ImageToolsViewModel.MAX_PICTURES} pictures. Press and hold to choose several.",
+                    body = "Resize, crop, compress or change the format of up to ${ImageToolsViewModel.MAX_PICTURES} pictures. Press and hold to choose several.",
                     actionLabel = "Choose pictures",
                     onAction = onAdd,
                 )
                 return@Box
             }
-            LazyColumn(Modifier.widthIn(max = Spacing.contentMaxWidth).fillMaxSize().imePadding()) {
+            LazyColumn(Modifier.widthIn(max = Spacing.contentMaxWidth).fillMaxSize().imePadding(), state = list) {
                 item { Options(state.options, enabled = !busy, onOptions) }
-                items(state.items, key = { it.uri }) { PictureRow(it, imageLoader, removable = !busy, onRemove) }
+                items(state.items, key = { it.uri }) { PictureRow(it, imageLoader, editable = !busy, onCrop, onRemove) }
             }
         }
     }
@@ -179,7 +192,7 @@ private fun Options(options: ImageOptions, enabled: Boolean, onChange: (ImageOpt
 }
 
 @Composable
-private fun PictureRow(item: PictureItem, imageLoader: ImageLoader, removable: Boolean, onRemove: (String) -> Unit) {
+private fun PictureRow(item: PictureItem, imageLoader: ImageLoader, editable: Boolean, onCrop: (String) -> Unit, onRemove: (String) -> Unit) {
     val context = LocalContext.current
     val failed = item.outcome as? ImageWork.Failed
     Row(
@@ -189,20 +202,28 @@ private fun PictureRow(item: PictureItem, imageLoader: ImageLoader, removable: B
     ) {
         AsyncImage(
             item.uri, contentDescription = null, imageLoader = imageLoader, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(44.dp).clip(BadgeShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            modifier = Modifier.size(44.dp).rotate(90f * item.edit.turns).clip(BadgeShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         )
         Column(Modifier.weight(1f).padding(vertical = Spacing.sm)) {
             Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
             val before = if (item.bytes >= 0) Formatter.formatShortFileSize(context, item.bytes) else null
             val after = item.done?.let { "${Formatter.formatShortFileSize(context, it.file.length())} · ${it.width} × ${it.height}" }
             Text(
-                failed?.message ?: listOfNotNull(before, after).joinToString(" → "),
+                failed?.message ?: listOfNotNull(listOfNotNull(before, after).joinToString(" → "), edited(item.edit)).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failed != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (removable) IconAction(R.drawable.ic_close, "Remove ${item.name}", { onRemove(item.uri) })
+        if (editable) IconAction(R.drawable.ic_crop, "Crop or rotate ${item.name}", { onCrop(item.uri) })
+        if (editable) IconAction(R.drawable.ic_close, "Remove ${item.name}", { onRemove(item.uri) })
     }
+}
+
+private fun edited(edit: PictureEdit): String? = when {
+    edit.cropped && edit.turns != 0 -> "cropped, rotated"
+    edit.cropped -> "cropped"
+    edit.turns != 0 -> "rotated"
+    else -> null
 }
 
 @Composable

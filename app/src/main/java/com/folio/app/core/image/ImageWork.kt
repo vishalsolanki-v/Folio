@@ -25,10 +25,10 @@ object ImageWork {
         ExifInterface.TAG_OFFSET_TIME, ExifInterface.TAG_OFFSET_TIME_ORIGINAL, ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
     )
 
-    /** Writes the result to its own folder inside [dir], under the name it should be saved with. */
-    suspend fun run(context: Context, uri: Uri, name: String, job: ImageJob, dir: File): Outcome = withContext(Dispatchers.Default) {
+    /** Crops and turns first ([edit]), then resizes. Writes to its own folder inside [dir], under the name to save it with. */
+    suspend fun run(context: Context, uri: Uri, name: String, job: ImageJob, dir: File, edit: PictureEdit = PictureEdit()): Outcome = withContext(Dispatchers.Default) {
         try {
-            val loaded = Pictures.loadFor(context, uri, job.resize) ?: return@withContext Failed("Folio couldn't read this picture.")
+            val loaded = Pictures.loadFor(context, uri, job.resize, edit) ?: return@withContext Failed("Folio couldn't read this picture.")
             val source = loaded.bitmap
             ensureActive()
             val dates = DATE_TAGS.mapNotNull { tag -> Pictures.tag(context, uri, tag)?.let { tag to it } }

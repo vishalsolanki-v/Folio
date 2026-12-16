@@ -70,7 +70,7 @@ On the home screen, or in the More menu of an open file. Each one makes a new fi
 | Tool | What it does |
 |---|---|
 | **Photo and signature for forms** | Crops to a form's exact pixels and keeps the JPG inside its KB limits |
-| **Resize and convert pictures** | Up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit |
+| **Resize and convert pictures** | Up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit. Crop and rotate any of them |
 | **Pictures to PDF** | Up to 100 photos or scans in one PDF, in the order you drag them |
 | **PDF to pictures** | All pages or some, as JPG or PNG at 150 or 300 dpi |
 | **PDF pages** | Extract, delete or split pages. Folio also takes out what a deleted page usually leaves hidden in the file |
