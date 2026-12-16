@@ -241,6 +241,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
     LaunchedEffect(centerPage, handle, shown) {
         if (!shown) return@LaunchedEffect
         state.page = centerPage
+        state.pageCount = handle.pages.size
         state.pageLabel = "${centerPage + 1} / ${handle.pages.size}"
     }
     suspend fun measure(page: Int) { if (trim && page !in pageCrops) pageCrops[page] = handle.ownCrop(page) }

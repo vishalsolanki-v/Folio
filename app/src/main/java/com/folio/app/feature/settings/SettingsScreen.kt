@@ -43,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.folio.app.R
 import com.folio.app.Support
+import com.folio.app.widget.ContinueWidget
+import com.folio.app.widget.ToolsWidget
 import com.folio.app.appContainer
 import com.folio.app.core.files.LocalCopies
 import com.folio.app.core.data.Settings
@@ -56,7 +58,7 @@ import com.folio.app.core.designsystem.components.FolioTopBar
 import kotlin.math.roundToInt
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit, onOpenWelcome: () -> Unit) {
     val container = appContainer()
     val vm: SettingsViewModel = viewModel { SettingsViewModel(container.settings, container.library, container.localCopies, container.reading) }
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -65,14 +67,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             val s = settings ?: return@Box
             Column(Modifier.widthIn(max = Spacing.contentMaxWidth).verticalScroll(rememberScrollState())) {
-                SettingsBody(s, vm, onOpenLicenses)
+                SettingsBody(s, vm, onOpenLicenses, onOpenWelcome)
             }
         }
     }
 }
 
 @Composable
-private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () -> Unit) {
+private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () -> Unit, onOpenWelcome: () -> Unit) {
     val context = LocalContext.current
     var confirmClear by remember { mutableStateOf(false) }
 
@@ -108,6 +110,14 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
     SwitchRow("Word wrap", null, s.wordWrap, vm::setWordWrap)
     SwitchRow("Line numbers", null, s.lineNumbers, vm::setLineNumbers)
 
+    Group("Home screen")
+    val homeScreen = appContainer().homeScreen
+    if (remember { homeScreen.canOffer }) {
+        ClickRow("Add the Continue reading widget", onClick = { homeScreen.offer(ContinueWidget::class.java) })
+        ClickRow("Add the Quick tools widget", onClick = { homeScreen.offer(ToolsWidget::class.java) })
+    }
+    SwitchRow("Hide file names in widgets", "The Continue reading widget then shows only the page number.", s.hideNameInWidget, vm::setHideNameInWidget)
+
     Group("Storage")
     SwitchRow(
         "Keep copies of shared files for Recents",
@@ -123,6 +133,7 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
     Group("About")
     val version = remember { Support.version(context) }
     ClickRow("Version", value = version)
+    ClickRow("Welcome guide", chevron = true, onClick = onOpenWelcome)
     ClickRow("Send feedback", chevron = true, onClick = { Support.sendFeedback(context) })
     ClickRow("Check for updates", chevron = true, onClick = { Support.checkForUpdates(context) })
     ClickRow("Open-source licenses", chevron = true, onClick = onOpenLicenses)

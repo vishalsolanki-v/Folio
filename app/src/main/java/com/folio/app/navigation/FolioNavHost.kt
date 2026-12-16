@@ -33,6 +33,7 @@ import com.folio.app.feature.tools.ToolsScreen
 import com.folio.app.feature.viewer.SharedFilesScreen
 import com.folio.app.feature.viewer.ViewerScreen
 import com.folio.app.feature.viewer.ViewerViewModel
+import com.folio.app.feature.welcome.WelcomeScreen
 
 @Composable
 fun FolioNavHost(
@@ -57,6 +58,17 @@ fun FolioNavHost(
         popEnterTransition = { fadeIn(exitFade) },
         popExitTransition = { slideOutHorizontally(popSlide) { shift } + fadeOut(exitFade) },
     ) {
+        composable<Welcome> {
+            WelcomeScreen(
+                // Opened from Settings it goes back there; on the first start there is nothing behind it.
+                onDone = {
+                    // A double tap runs this twice; the second must find nothing left to close.
+                    if (navController.previousBackStackEntry != null) navController.popBackStack(Welcome, inclusive = true)
+                    else navController.navigate(Home) { popUpTo<Welcome> { inclusive = true }; launchSingleTop = true }
+                },
+                onTry = { action -> action.route?.let { navController.navigate(it) } },
+            )
+        }
         composable<Home> {
             HomeScreen(
                 onOpenFile = { uri -> navController.navigate(Viewer(uri)) },
@@ -96,7 +108,7 @@ fun FolioNavHost(
             )
         }
         composable<SharedFiles> { entry -> SharedFilesScreen(entry.toRoute(), onBack = ::back, onOpen = { navController.navigate(it) }) }
-        composable<Settings> { SettingsScreen(onBack = ::back, onOpenLicenses = { navController.navigate(Licenses) }) }
+        composable<Settings> { SettingsScreen(onBack = ::back, onOpenLicenses = { navController.navigate(Licenses) }, onOpenWelcome = { navController.navigate(Welcome) }) }
         composable<Licenses> { LicensesScreen(onBack = ::back) }
     }
 }

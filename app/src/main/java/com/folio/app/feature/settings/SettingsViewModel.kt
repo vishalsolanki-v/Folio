@@ -30,6 +30,7 @@ class SettingsViewModel(
     fun setEditorFontSp(value: Int) = viewModelScope.launch { repo.setEditorFontSp(value) }
     fun setWordWrap(value: Boolean) = viewModelScope.launch { repo.setWordWrap(value) }
     fun setLineNumbers(value: Boolean) = viewModelScope.launch { repo.setLineNumbers(value) }
+    fun setHideNameInWidget(value: Boolean) = viewModelScope.launch { repo.setHideNameInWidget(value) }
     fun setKeepCopies(value: Boolean) = viewModelScope.launch { repo.setKeepCopies(value) }
     fun clearRecents() = viewModelScope.launch {
         library.clearRecents()

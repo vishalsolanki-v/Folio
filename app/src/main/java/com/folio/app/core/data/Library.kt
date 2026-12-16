@@ -30,6 +30,12 @@ class Library(
 
     fun observeRecents(): Flow<List<RecentFile>> = recents.observeAll()
 
+    /** What "Continue reading" opens, or null when there is nothing to continue. */
+    fun observeLastRead(): Flow<RecentFile?> = recents.observeLastRead()
+
+    /** Remembers the page a document in Recents is at (0-based). */
+    suspend fun setPlace(uri: String, page: Int, pages: Int) = recents.setPlace(uri, page, pages)
+
     fun observeFolders(): Flow<List<PinnedFolder>> = folders.observeAll()
 
     /**
@@ -67,6 +73,8 @@ class Library(
                 sourceApp = file.sourceApp ?: existing?.sourceApp,
                 localCopyPath = file.localCopyPath ?: existing?.localCopyPath,
                 persisted = lasting,
+                page = existing?.page ?: 0,
+                pages = existing?.pages ?: 0,
             ),
         )
         enforceLimits()

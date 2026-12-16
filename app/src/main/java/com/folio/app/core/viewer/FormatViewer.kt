@@ -33,6 +33,8 @@ class ViewerState(paper: Paper = Paper.Auto) {
     var jumpToPage by mutableStateOf<Int?>(null)
     /** The page on screen (0-based) for paged formats. Content that is built again, as after a rename, starts here. */
     var page by mutableIntStateOf(0)
+    /** Pages in the document, for paged formats; 0 until it has loaded. */
+    var pageCount by mutableIntStateOf(0)
     /** The document opened at a page it was left at, not at the start. */
     var resumed = false
     /** The document's own chapters, in reading order. Set by the viewer. */

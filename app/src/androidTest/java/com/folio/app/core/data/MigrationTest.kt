@@ -57,6 +57,24 @@ class MigrationTest {
         }
     }
 
+    /** The test builds of 1.1.0 had version 2. */
+    @Test fun version2KeepsItsRowsAndPlaces() = runTest {
+        createVersion1()
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("CREATE TABLE IF NOT EXISTS `bookmark` (`fileKey` TEXT NOT NULL, `page` INTEGER NOT NULL, `label` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`fileKey`, `page`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `reading` (`fileKey` TEXT NOT NULL, `page` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`fileKey`))")
+            db.execSQL("INSERT INTO reading VALUES('k',7,1)")
+            db.version = 2
+        }
+        val db = FolioDatabase.create(context, name)
+        try {
+            assertEquals(listOf(0 to 0, 0 to 0), db.recentDao().all().map { it.page to it.pages })
+            assertEquals(7, db.readingDao().place("k")?.page)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun opensAgainAfterTheUpgrade() = runTest {
         createVersion1()
         repeat(2) {

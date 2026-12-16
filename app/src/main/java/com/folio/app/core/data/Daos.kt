@@ -22,6 +22,14 @@ interface RecentDao {
     @Query("UPDATE recent SET pinned = :pinned WHERE uri = :uri")
     suspend fun setPinned(uri: String, pinned: Boolean)
 
+    /** Does nothing when the file isn't in Recents. */
+    @Query("UPDATE recent SET page = :page, pages = :pages WHERE uri = :uri")
+    suspend fun setPlace(uri: String, page: Int, pages: Int)
+
+    /** The document opened last that has more than one page. */
+    @Query("SELECT * FROM recent WHERE pages > 1 ORDER BY lastOpenedAt DESC LIMIT 1")
+    fun observeLastRead(): Flow<RecentFile?>
+
     @Query("UPDATE recent SET persisted = 0 WHERE uri = :uri")
     suspend fun clearPersisted(uri: String)
 
@@ -45,6 +53,8 @@ interface RecentDao {
                 sourceApp = destination?.sourceApp ?: previous.sourceApp,
                 localCopyPath = localCopyPath ?: destination?.localCopyPath,
                 persisted = persisted,
+                page = previous.page,
+                pages = previous.pages,
             ),
         )
     }

@@ -23,6 +23,9 @@ unless you change it; you can turn this off in Settings).
 **What Folio remembers, only on your phone:** your recent and pinned files, the folders you added, your settings, the
 page you stopped at in a PDF or presentation, your PDF bookmarks and the names you gave them, and unsaved edits.
 
+**Widgets show what you add.** If you put the Continue reading widget on your home screen, it shows the name of your last
+PDF or presentation and its page, to anyone who can see that screen. Settings can hide the name. Clearing Recents empties it.
+
 **The tools make new files.** Resizing pictures, making or splitting PDFs and the other tools work entirely on your
 phone and never change the original. You choose when to save or share a result. Unsaved results are temporary:
 Folio deletes them when you leave the tool, or a day later if you shared them or Folio was closed first.

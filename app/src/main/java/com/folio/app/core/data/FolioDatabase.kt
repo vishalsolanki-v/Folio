@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [RecentFile::class, PinnedFolder::class, Bookmark::class, ReadingPlace::class], version = 2, exportSchema = true)
+@Database(entities = [RecentFile::class, PinnedFolder::class, Bookmark::class, ReadingPlace::class], version = 3, exportSchema = true)
 abstract class FolioDatabase : RoomDatabase() {
     abstract fun recentDao(): RecentDao
     abstract fun folderDao(): PinnedFolderDao
@@ -22,7 +22,15 @@ abstract class FolioDatabase : RoomDatabase() {
             }
         }
 
+        /** The page each recent document was left at, for the Continue reading widget. */
+        private val ADD_PLACE_TO_RECENT = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `recent` ADD COLUMN `page` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `recent` ADD COLUMN `pages` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun create(context: Context, name: String = "folio.db"): FolioDatabase =
-            Room.databaseBuilder(context, FolioDatabase::class.java, name).addMigrations(ADD_READING).build()
+            Room.databaseBuilder(context, FolioDatabase::class.java, name).addMigrations(ADD_READING, ADD_PLACE_TO_RECENT).build()
     }
 }

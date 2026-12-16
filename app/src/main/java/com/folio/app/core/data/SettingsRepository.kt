@@ -24,6 +24,10 @@ data class Settings(
     val editorFontSp: Int = 14,
     val wordWrap: Boolean = true,
     val lineNumbers: Boolean = true,
+    /** The Continue reading widget shows the page but not which file it is. */
+    val hideNameInWidget: Boolean = false,
+    /** The welcome guide was finished or skipped. */
+    val welcomeSeen: Boolean = false,
 ) {
     companion object {
         val EDITOR_FONT_RANGE = 12..20
@@ -40,6 +44,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val editorFontSp = intPreferencesKey("editorFontSp")
         val wordWrap = booleanPreferencesKey("wordWrap")
         val lineNumbers = booleanPreferencesKey("lineNumbers")
+        val hideNameInWidget = booleanPreferencesKey("hideNameInWidget")
+        val welcomeSeen = booleanPreferencesKey("welcomeSeen")
     }
 
     val settings: Flow<Settings> = store.data
@@ -54,6 +60,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 editorFontSp = (p[Keys.editorFontSp] ?: defaults.editorFontSp).coerceIn(Settings.EDITOR_FONT_RANGE),
                 wordWrap = p[Keys.wordWrap] ?: defaults.wordWrap,
                 lineNumbers = p[Keys.lineNumbers] ?: defaults.lineNumbers,
+                hideNameInWidget = p[Keys.hideNameInWidget] ?: defaults.hideNameInWidget,
+                welcomeSeen = p[Keys.welcomeSeen] ?: defaults.welcomeSeen,
             )
         }
 
@@ -64,6 +72,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun setEditorFontSp(value: Int) = store.edit { it[Keys.editorFontSp] = value.coerceIn(Settings.EDITOR_FONT_RANGE) }
     suspend fun setWordWrap(value: Boolean) = store.edit { it[Keys.wordWrap] = value }
     suspend fun setLineNumbers(value: Boolean) = store.edit { it[Keys.lineNumbers] = value }
+    suspend fun setHideNameInWidget(value: Boolean) = store.edit { it[Keys.hideNameInWidget] = value }
+    suspend fun setWelcomeSeen(value: Boolean) = store.edit { it[Keys.welcomeSeen] = value }
 }
 
 private inline fun <reified E : Enum<E>> String?.toEnum(default: E): E =

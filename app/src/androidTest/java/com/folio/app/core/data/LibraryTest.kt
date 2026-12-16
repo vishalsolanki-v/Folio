@@ -122,6 +122,30 @@ class LibraryTest {
         assertTrue(released.isEmpty())
     }
 
+    /** What the Continue reading widget shows. */
+    @Test fun lastReadFollowsOpeningRenamingAndRemoving() = runTest {
+        val lib = library()
+        suspend fun last() = lib.observeLastRead().first()?.let { Triple(it.uri, it.page, it.pages) }
+        assertNull(last())
+        lib.recordOpen(recent("book").copy(name = "Book.pdf"))
+        lib.setPlace("book", 41, 310)
+        lib.recordOpen(recent("novel").copy(name = "Novel.pdf"))
+        lib.setPlace("novel", 2, 90)
+        lib.recordOpen(recent("photo").copy(name = "Photo.jpg"))
+        lib.recordOpen(recent("receipt").copy(name = "Receipt.pdf"))
+        lib.setPlace("receipt", 0, 1) // nothing to continue in one page
+        assertEquals(Triple("novel", 2, 90), last())
+
+        lib.recordOpen(recent("book").copy(name = "Book.pdf")) // opened again: its place is known before it has loaded
+        assertEquals(Triple("book", 41, 310), last())
+        lib.rename("book", "Renamed.pdf", "book2", persisted = false)
+        assertEquals(Triple("book2", 41, 310), last())
+        lib.remove("book2")
+        assertEquals(Triple("novel", 2, 90), last())
+        lib.clearRecents()
+        assertNull(last())
+    }
+
     @Test fun lowerCopiesLimitDropsOldestCopiesButNotPinnedOnes() = runTest {
         var limit = 1_000L
         val lib = Library(db.recentDao(), db.folderDao(), copies, { released += it }, clock = { now++ }, copiesLimitBytes = { limit })

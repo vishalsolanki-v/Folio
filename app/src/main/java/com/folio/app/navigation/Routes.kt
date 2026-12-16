@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Home
 
+/** What Folio can do, for someone who just installed it. */
+@Serializable data object Welcome
+
 @Serializable data class Folder(val treeUri: String, val docId: String, val title: String, val rootTitle: String = title)
 
 /**

@@ -27,6 +27,10 @@ import com.folio.app.formats.text.HtmlViewer
 import com.folio.app.formats.text.MarkdownViewer
 import com.folio.app.formats.text.TextViewer
 import com.folio.app.formats.unknown.UnknownViewer
+import com.folio.app.widget.HomeScreenItems
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import java.io.File
 
@@ -34,6 +38,8 @@ private val Context.settingsStore by preferencesDataStore(name = "settings")
 
 /** App-wide singletons (plan §4.1). */
 class AppContainer(val context: Context) {
+    /** For short work that has to finish after the screen that asked for it has closed. */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val fileResolver = FileResolver(context)
     // Same folder as filesDir/recent_copies, built from the path string so app start does no disk access (StrictMode).
     val localCopies = LocalCopies(File(context.applicationInfo.dataDir, "files/recent_copies"))
@@ -61,4 +67,7 @@ class AppContainer(val context: Context) {
             copiesLimitBytes = { LocalCopies.totalBytes(settings.settings.first().copiesLimitMb) },
         )
     }
+
+    /** Widgets and the shortcuts behind the app icon. */
+    val homeScreen by lazy { HomeScreenItems(context, library, settings, scope) }
 }

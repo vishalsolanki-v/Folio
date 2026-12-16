@@ -26,12 +26,14 @@ import org.junit.runner.RunWith
 class HomeRemoveUndoTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    private val library = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FolioApp).container.library
+    private val container = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FolioApp).container
+    private val library = container.library
     private lateinit var scenario: ActivityScenario<MainActivity>
 
     private fun row(name: String) = RecentFile("content://test/$name", name, "application/pdf", "PDF", 10, 0)
 
     @Before fun setUp() = runBlocking {
+        container.settings.setWelcomeSeen(true)
         library.clearRecents()
         library.recordOpen(row("alpha.pdf"))
         library.recordOpen(row("beta.pdf"))

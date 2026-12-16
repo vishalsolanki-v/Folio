@@ -22,6 +22,7 @@ class BaselineProfileGenerator {
     fun generate() = rule.collect(packageName = PACKAGE, includeInStartupProfile = true) {
         pressHome()
         startActivityAndWait()
+        device.wait(Until.findObject(By.text("Skip")), 3_000)?.click() // the welcome guide, on the first run
         device.wait(Until.hasObject(By.text("Folio")), 5_000)
 
         open("long-200-pages.pdf", "application/pdf")

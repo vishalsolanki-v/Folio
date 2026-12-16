@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Folio</string>
+
+    <!-- Used by Android outside the app: the widget picker and the widgets. -->
+    <string name="widget_continue">Continue reading</string>
+    <string name="widget_continue_description">Opens your last PDF or presentation where you stopped.</string>
+    <string name="widget_continue_preview_title">My book.pdf</string>
+    <string name="widget_continue_preview_place">Page 42 of 310</string>
+    <string name="widget_tools">Quick tools</string>
+    <string name="widget_tools_description">One tap to a form photo, resizing pictures and PDF jobs.</string>
+    <string name="tool_form_photo">Form photo</string>
+    <string name="tool_resize">Resize</string>
+    <string name="tool_make_pdf">Make PDF</string>
+    <string name="tool_pdf_pages">PDF pages</string>
 </resources>

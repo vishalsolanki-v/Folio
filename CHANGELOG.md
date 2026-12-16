@@ -6,7 +6,7 @@ What changed in each Folio release. The newest is at the top. Each entry is also
 ## Unreleased (planned as 1.1.0)
 
 Folio can now do everyday jobs with your files, not only open them: five offline tools for pictures and PDFs, plus
-bookmarks and continue reading. Still no permissions, no internet and nothing collected. Every tool makes a new file and
+bookmarks, continue reading and home screen widgets. Still no permissions, no internet and nothing collected. Every tool makes a new file and
 leaves the original as it is. Install it over 1.0.1: your Recents, pins, folders and settings stay.
 
 ### New tools
@@ -34,7 +34,18 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - **PDFs and slides open where you left off,** with a button back to page 1.
 - **Go to page** is now in the More menu of a PDF.
 
+### New on the home screen
+
+- **Continue reading widget:** your last PDF or presentation, the page you are on and how far that is. One tap opens it
+  there. You can hide the file's name, and it isn't offered for the lock screen.
+- **Quick tools widget:** one tap to a form photo, resizing, pictures to PDF or PDF pages.
+- **Hold the Folio icon** for the same tools, and for Continue reading once there is something to continue.
+- **A short welcome guide** when you first open Folio. Skip it whenever you like, or try a tool straight from it. It is
+  shown once after this update too, and stays in Settings → About.
+
 ### New in settings
+
+- **Home screen:** add either widget from here, if your home screen app allows it, and hide file names in widgets.
 
 - **Choose how much space copies use** (Settings → Storage), from 100 MB to 2 GB. A single file may now take a quarter of
   that, which is 75 MB unless you change it (it was 25 MB), so bigger files from WhatsApp or email stay in Recents too.
@@ -60,7 +71,7 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - **PDF: the page number steps aside** two seconds after you stop scrolling, so it no longer covers text.
 - **Word:** tighter spacing throughout, and tables no longer have an empty box beside them.
 - **Markdown:** headings and paragraphs are spaced evenly.
-- **"Clear recents and copies"** also forgets the pages you stopped at. Bookmarks and added folders stay.
+- **"Clear recents and copies"** also forgets the pages you stopped at and empties the widget. Bookmarks and added folders stay.
 - **The privacy policy** now lists everything Folio remembers on your phone, and what clearing removes.
 
 ### Good to know
@@ -72,14 +83,15 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 
 ### For developers
 
-- The database is now version 2. It adds the tables `bookmark` and `reading` and leaves the others alone; the migration
+- The database is now version 3. It adds the tables `bookmark` and `reading`, and two columns to `recent`; the migration
   has a test with real version 1 rows.
 - Debug builds install next to the released app, as "Folio debug" (`online.vishalsolanki.folio.debug`), so tests can't
   touch a real install.
+- Widgets use Android's own classes. Glance would bring in WorkManager, which adds permissions.
 - No new library and no new permission. `pdfiumandroid-core`, already part of the PDF library, is now named as a
   dependency of its own.
 - Pages are removed by PDFium. `PdfLeftovers` then cuts what they left behind and has PDFium save once more.
-- Tests: 179 unit tests and 99 on a phone, including page removal, crop maths, saving after leaving a screen, and
+- Tests: 184 unit tests and 111 on a phone, including widgets, page removal, crop maths, saving after leaving a screen, and
   Android closing the app behind the save dialog.
 
 ## 1.0.1 (25 November 2026)

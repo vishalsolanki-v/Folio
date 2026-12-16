@@ -118,6 +118,7 @@ private fun Deck(deck: Deck, media: MediaSource, state: ViewerState, onTap: () -
 
     LaunchedEffect(current, deck) {
         state.page = current
+        state.pageCount = deck.slides.size
         state.pageLabel = "${current + 1} / ${deck.slides.size}"
     }
     DisposableEffect(Unit) { onDispose { state.pageLabel = null } }

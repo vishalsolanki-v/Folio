@@ -3,4 +3,8 @@
     <color name="folio_background">#FAF9F5</color>
     <color name="folio_ink">#1F1F1E</color>
     <color name="folio_paper">#FAF9F5</color>
+    <!-- Widgets are drawn by the launcher, so they can't use the Compose theme. Same values as Color.kt. -->
+    <color name="widget_ink">#191918</color>
+    <color name="widget_muted">#63625E</color>
+    <color name="widget_track">#E4E1D9</color>
 </resources>

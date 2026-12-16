@@ -1,5 +1,6 @@
 package com.folio.app.core.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -19,6 +20,9 @@ data class RecentFile(
     val localCopyPath: String? = null,
     /** We hold a persisted URI permission for [uri]. */
     val persisted: Boolean = false,
+    /** Where a PDF or presentation was left (0-based), and how many pages it has; 0 for anything else. For the widget. */
+    @ColumnInfo(defaultValue = "0") val page: Int = 0,
+    @ColumnInfo(defaultValue = "0") val pages: Int = 0,
 )
 
 @Entity(tableName = "folder")

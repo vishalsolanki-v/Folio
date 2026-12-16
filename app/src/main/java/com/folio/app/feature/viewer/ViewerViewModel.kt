@@ -54,6 +54,8 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
     companion object {
         const val RELOAD_KEY = "reload"
         private const val RENAMED_KEY = "renamedUri"
+        /** The Recents row this screen shows, when that isn't the URI it was opened with. */
+        const val RECENT_KEY = "recentUri"
     }
 
     val route = handle.toRoute<Viewer>()
@@ -87,6 +89,8 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
     val canBookmark: StateFlow<Boolean> = fileKey.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** The place in the database as far as this screen knows; only a change from it is written. */
     private var savedPage = 0
+    /** The page and page count on the Recents row as far as this screen knows; null until the file is in Recents. */
+    private var recentPlace: Pair<Int, Int>? = null
     @OptIn(ExperimentalCoroutinesApi::class)
     val bookmarks: StateFlow<List<Bookmark>> = fileKey.flatMapLatest { key -> if (key == null) flowOf(emptyList()) else container.reading.bookmarks(key) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -111,6 +115,11 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
         val key = fileKey.value
         // Only a change: an older screen of the same file, closed later, must not put its own place back.
         if (key != null && route.record && viewerState.page != savedPage) container.reading.keepLastPage(key, viewerState.page)
+        val place = viewerState.page to viewerState.pageCount
+        if (recentPlace != null && place.second > 0 && place != recentPlace) {
+            val uri = recentUri.value
+            container.scope.launch { container.library.setPlace(uri, place.first, place.second) }
+        }
     }
 
     /** Returns the removed bookmark, or null after adding one. */
@@ -154,7 +163,21 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
         _canRename.value = withContext(Dispatchers.IO) { UriAccess.canRename(container.context, file.uri) }
         findPlace(file)
         _state.value = ViewerUiState.Ready(file, container.viewerRegistry.forFile(file))
-        if (route.record) record(file, fromCopy)
+        if (route.record) {
+            record(file, fromCopy)
+            followPlace()
+        }
+    }
+
+    /** Keeps the page on the Recents row, which the Continue reading widget shows. Runs while the screen is open. */
+    private suspend fun followPlace() {
+        recentPlace = 0 to 0
+        snapshotFlow { viewerState.page to viewerState.pageCount }.collectLatest { place ->
+            if (place.second == 0 || place == recentPlace) return@collectLatest
+            delay(1_000) // not every page of a quick scroll
+            container.library.setPlace(recentUri.value, place.first, place.second)
+            recentPlace = place
+        }
     }
 
     fun togglePin() = viewModelScope.launch { container.library.setPinned(recentUri.value, !pinned.value) }
@@ -181,6 +204,7 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
         handle[RENAMED_KEY] = newUri.toString()
         activeUri.value = newUri.toString()
         recentUri.value = newUri.toString()
+        handle[RECENT_KEY] = newUri.toString()
         val updatedFile = s.file.copy(name = actualName, uri = newUri)
         _state.value = s.copy(file = updatedFile)
         _canRename.value = withContext(Dispatchers.IO) { UriAccess.canRename(container.context, newUri) }
@@ -226,5 +250,6 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
                 persisted = persisted,
             ),
         )
+        handle[RECENT_KEY] = recentUri.value
     }
 }

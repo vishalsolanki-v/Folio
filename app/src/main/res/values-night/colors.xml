@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="folio_background">#141413</color>
+    <color name="widget_ink">#ECEAE4</color>
+    <color name="widget_muted">#9E9C96</color>
+    <color name="widget_track">#2E2E2B</color>
 </resources>
