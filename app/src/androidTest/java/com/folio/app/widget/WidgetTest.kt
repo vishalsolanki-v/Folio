@@ -94,10 +94,10 @@ class WidgetTest {
     }
 
     @Test fun toolsWidgetShowsWhatWasChosenAndFits() {
-        assertEquals(listOf("Form photo", "Resize", "Make PDF", "PDF pages", "PDF to image"), buttons(draw(toolsViews(app, HomeAction.tools, wide))))
+        assertEquals(listOf("Scan", "Form photo", "Resize", "Make PDF", "PDF pages", "PDF to image"), buttons(draw(toolsViews(app, HomeAction.tools, wide))))
         assertEquals(listOf("Resize"), buttons(draw(toolsViews(app, listOf(HomeAction.Resize), icon))))
-        assertEquals(listOf("Form photo"), buttons(draw(toolsViews(app, HomeAction.tools, icon))))
-        assertEquals(5, buttons(draw(toolsViews(app, HomeAction.tools, Room(160, 160)))).size)
+        assertEquals(listOf("Scan"), buttons(draw(toolsViews(app, HomeAction.tools, icon))))
+        assertEquals(6, buttons(draw(toolsViews(app, HomeAction.tools, Room(160, 160)))).size)
     }
 
     @Test fun eachWidgetKeepsItsOwnTools() = runBlocking {

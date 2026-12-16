@@ -24,10 +24,11 @@ import com.folio.app.navigation.PdfToImages
  */
 enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon: Int, @DrawableRes val shortcut: Int?, val route: Any?) {
     Continue(R.string.widget_continue, R.drawable.ic_bookmark, R.drawable.shortcut_continue, null),
+    Scan(R.string.tool_scan, R.drawable.ic_scan, R.drawable.shortcut_scan, com.folio.app.navigation.Scan),
     FormPhoto(R.string.tool_form_photo, R.drawable.ic_id_card, R.drawable.shortcut_form_photo, ExamPhoto()),
     Resize(R.string.tool_resize, R.drawable.ic_crop, R.drawable.shortcut_resize, ImageTools()),
     PicturesToPdf(R.string.tool_make_pdf, R.drawable.ic_picture_as_pdf, R.drawable.shortcut_make_pdf, MakePdf()),
-    Pages(R.string.tool_pdf_pages, R.drawable.ic_content_copy, R.drawable.shortcut_pdf_pages, PdfPages()),
+    Pages(R.string.tool_pdf_pages, R.drawable.ic_content_copy, null, PdfPages()),
     PdfToPictures(R.string.tool_pdf_to_pictures, R.drawable.ic_image, null, PdfToImages());
 
     fun intent(context: Context): Intent = Intent(context, MainActivity::class.java)
@@ -47,7 +48,7 @@ enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon: Int, @Dr
         val tools: List<HomeAction> = entries.filter { it.route != null }
 
         /** On a widget nobody chose tools for. */
-        val usual: List<HomeAction> = listOf(FormPhoto, Resize, PicturesToPdf, Pages)
+        val usual: List<HomeAction> = listOf(Scan, FormPhoto, Resize, PicturesToPdf)
 
         /** Null for a normal start, and for one Android repeats from the recent apps list. */
         fun from(intent: Intent?): HomeAction? {

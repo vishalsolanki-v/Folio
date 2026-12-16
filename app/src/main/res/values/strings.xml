@@ -9,6 +9,7 @@
     <string name="widget_continue_preview_place">Page 42 of 310</string>
     <string name="widget_tools">Quick tools</string>
     <string name="widget_tools_description">The tools you use most, one tap away. Choose one or several.</string>
+    <string name="tool_scan">Scan</string>
     <string name="tool_form_photo">Form photo</string>
     <string name="tool_resize">Resize</string>
     <string name="tool_make_pdf">Make PDF</string>

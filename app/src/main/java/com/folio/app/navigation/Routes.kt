@@ -31,6 +31,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Tools
 
+/** Paper to a PDF, with the camera. */
+@Serializable data object Scan
+
 /** @param uri the picture to start with, or null to ask for one */
 @Serializable data class ExamPhoto(val uri: String? = null)
 

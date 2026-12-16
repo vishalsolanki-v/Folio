@@ -26,7 +26,7 @@ page you stopped at in a PDF or presentation, your PDF bookmarks and the names y
 **Widgets show what you add.** If you put the Continue reading widget on your home screen, it shows the name of your last
 PDF or presentation and its page, to anyone who can see that screen. Settings can hide the name. Clearing Recents empties it.
 
-**The tools make new files.** Resizing pictures, making or splitting PDFs and the other tools work entirely on your
+**The tools make new files.** Scanning, resizing pictures, making or splitting PDFs and the other tools work entirely on your
 phone and never change the original. You choose when to save or share a result. Unsaved results are temporary:
 Folio deletes them when you leave the tool, or a day later if you shared them or Folio was closed first.
 
@@ -37,6 +37,9 @@ another app does with a file you chose to hand to it.
 **You are in control.** Settings → "Clear recents and copies" deletes your Recents list, the private copies and the
 pages you stopped at. Bookmarks, added folders, unsaved edits and settings stay, because you made those on purpose: you can remove
 bookmarks and folders one by one. Uninstalling Folio deletes all of it. Files you saved yourself stay on your phone.
+
+**Scanning uses your phone's own camera app.** Folio can't see the camera. The camera app hands it only the photo you
+accept, which stays in Folio's private storage and is deleted when you leave the scanner.
 
 **Permissions.** Folio asks for no permissions. It can only open files you choose: through Android's file picker,
 folders you add, or apps that send a file to Folio.

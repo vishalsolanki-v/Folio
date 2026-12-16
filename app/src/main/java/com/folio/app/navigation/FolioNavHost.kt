@@ -29,6 +29,7 @@ import com.folio.app.feature.tools.ImageToolsScreen
 import com.folio.app.feature.tools.ImagesToPdfScreen
 import com.folio.app.feature.tools.PdfPagesScreen
 import com.folio.app.feature.tools.PdfToImagesScreen
+import com.folio.app.feature.tools.ScanScreen
 import com.folio.app.feature.tools.ToolsScreen
 import com.folio.app.feature.viewer.SharedFilesScreen
 import com.folio.app.feature.viewer.ViewerScreen
@@ -95,7 +96,8 @@ fun FolioNavHost(
         composable<Viewer> {
             ViewerScreen(onBack = ::back, onEdit = { navController.navigate(Editor(it)) }, onOpen = { navController.navigate(it) }, onExamPhoto = { navController.navigate(ExamPhoto(it)) }, onImageTools = { navController.navigate(ImageTools(it)) }, onMakePdf = { navController.navigate(MakePdf(it)) }, onPdfToImages = { navController.navigate(PdfToImages(it)) }, onPdfPages = { navController.navigate(PdfPages(it)) })
         }
-        composable<Tools> { ToolsScreen(onBack = ::back, onExamPhoto = { navController.navigate(ExamPhoto()) }, onImageTools = { navController.navigate(ImageTools()) }, onMakePdf = { navController.navigate(MakePdf()) }, onPdfToImages = { navController.navigate(PdfToImages()) }, onPdfPages = { navController.navigate(PdfPages()) }) }
+        composable<Tools> { ToolsScreen(onBack = ::back, onScan = { navController.navigate(Scan) }, onExamPhoto = { navController.navigate(ExamPhoto()) }, onImageTools = { navController.navigate(ImageTools()) }, onMakePdf = { navController.navigate(MakePdf()) }, onPdfToImages = { navController.navigate(PdfToImages()) }, onPdfPages = { navController.navigate(PdfPages()) }) }
+        composable<Scan> { ScanScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
         composable<ExamPhoto> { ExamPhotoScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
         composable<ImageTools> { ImageToolsScreen(onBack = ::back) }
         composable<MakePdf> { ImagesToPdfScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }

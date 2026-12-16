@@ -5,7 +5,7 @@ What changed in each Folio release. The newest is at the top. Each entry is also
 
 ## Unreleased (planned as 1.1.0)
 
-Folio can now do everyday jobs with your files, not only open them: five offline tools for pictures and PDFs, plus
+Folio can now do everyday jobs with your files, not only open them: six offline tools for pictures and PDFs, plus
 bookmarks, continue reading and home screen widgets. Still no permissions, no internet and nothing collected. Every tool
 makes a new file and leaves the original as it is. Install it over 1.0.1: your Recents, pins, folders and settings stay.
 
@@ -13,6 +13,9 @@ makes a new file and leaves the original as it is. Install it over 1.0.1: your R
 
 Open them from **Tools** on the home screen, or from the More menu of an open picture or PDF.
 
+- **Scan a document:** photograph paper with your phone's own camera app and get one clean PDF, up to 100 pages. Folio
+  finds the edges, straightens the page and takes out shadows; you can move the corners, rotate, reorder and choose
+  Clean, Black and white or Photo. No watermark, nothing uploaded, and still no camera permission.
 - **Photo and signature for forms:** crop to a form's exact pixels and get a JPG inside its KB limits. There are buttons
   for common sizes, or type your own. Check the numbers against your form, because limits change.
 - **Resize and convert pictures:** up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit. Crop any
@@ -79,6 +82,7 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 
 ### Good to know
 
+- The scanner may not find white paper on a white table. Set the corners yourself, or put something darker under the page.
 - A new PDF made from some pages has no chapters or attachments, and some links inside it no longer work.
 - A picture can be used only once in a PDF you make, and pages can be extracted but not put in a new order.
 - If another app changes and saves a PDF, its content is different, so its bookmarks and last page don't carry over.
@@ -94,8 +98,8 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - No new library and no new permission. `pdfiumandroid-core`, already part of the PDF library, is now named as a
   dependency of its own.
 - Pages are removed by PDFium. `PdfLeftovers` then cuts what they left behind and has PDFium save once more.
-- Tests: 188 unit tests and 113 on a phone, including widgets, page removal, crop maths, saving after
-  leaving a screen, and Android closing the app behind the save dialog.
+- Tests: 204 unit tests and 120 on a phone, including the scanner, widgets, page removal, crop maths, saving after
+  leaving a screen, and Android closing the app behind the camera or the save dialog.
 
 ## 1.0.1 (25 November 2026)
 

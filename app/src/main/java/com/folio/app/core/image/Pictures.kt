@@ -32,6 +32,11 @@ object Pictures {
         generateSequence(1) { it * 2 }.first { maxOf(width, height) / (it * 2) < side }
     }
 
+    /** Like [load], but with at least [pixels] in all when the picture has that many, and fewer than four times as many. */
+    suspend fun loadAtLeastPixels(context: Context, uri: Uri, pixels: Int): Bitmap? = load(context, uri) { width, height ->
+        generateSequence(1) { it * 2 }.first { (width / (it * 2)).toLong() * (height / (it * 2)) < pixels }
+    }
+
     /** An upright picture with at least the pixels it needs, and the exact size it should become. */
     class Source(val bitmap: Bitmap, val width: Int, val height: Int)
 

@@ -69,6 +69,7 @@ On the home screen, or in the More menu of an open file. Each one makes a new fi
 
 | Tool | What it does |
 |---|---|
+| **Scan a document** | Photographs paper with your phone's own camera app, straightens it, removes shadows and makes one PDF. No watermark, up to 100 pages |
 | **Photo and signature for forms** | Crops to a form's exact pixels and keeps the JPG inside its KB limits |
 | **Resize and convert pictures** | Up to 50 at once, to JPG, PNG or WebP, smaller in pixels or under a KB limit. Crop and rotate any of them |
 | **Pictures to PDF** | Up to 100 photos or scans in one PDF, in the order you drag them |

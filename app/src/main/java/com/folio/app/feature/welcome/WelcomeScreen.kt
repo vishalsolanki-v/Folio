@@ -143,6 +143,7 @@ private fun Formats() {
 
 @Composable
 private fun ColumnScope.Jobs(onTry: (HomeAction) -> Unit) = Card {
+    SheetRow(R.drawable.ic_scan, "Scan a document", { onTry(HomeAction.Scan) }, supporting = "Paper to a clean PDF")
     SheetRow(R.drawable.ic_id_card, "Photo for a form", { onTry(HomeAction.FormPhoto) }, supporting = "Exact pixels and KB")
     SheetRow(R.drawable.ic_image, "Resize or crop pictures", { onTry(HomeAction.Resize) }, supporting = "Up to 50 at once")
     SheetRow(R.drawable.ic_picture_as_pdf, "Pictures to PDF", { onTry(HomeAction.PicturesToPdf) }, supporting = "Photos or scans in one file")

@@ -1,6 +1,7 @@
 package com.folio.app.core.pdf
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import com.folio.app.core.image.CropArea
 import com.folio.app.core.image.Pictures
@@ -38,7 +39,15 @@ object ImagesToPdf {
     class BadPictures(val problems: Map<String, String>) : Outcome
     class Failed(val message: String) : Outcome
 
-    suspend fun run(context: Context, pictures: List<String>, options: PdfOptions, file: File, onPage: (Int) -> Unit = {}): Outcome =
+    /** [draw] makes the page for one of [pictures], in at most that many pixels, or null when it can't be read. */
+    suspend fun run(
+        context: Context,
+        pictures: List<String>,
+        options: PdfOptions,
+        file: File,
+        draw: suspend (picture: String, pixels: Int) -> Bitmap? = { picture, pixels -> wholePicture(context, Uri.parse(picture), pixels) },
+        onPage: (Int) -> Unit = {},
+    ): Outcome =
         withContext(Dispatchers.Default) {
             var finished = false
             try {
@@ -50,9 +59,9 @@ object ImagesToPdf {
                         ensureActive()
                         try {
                             val added = try {
-                                addPage(context, Uri.parse(uri), options, options.quality.pixels, pdf)
+                                addPage(draw(uri, options.quality.pixels), options, pdf)
                             } catch (_: OutOfMemoryError) {
-                                addPage(context, Uri.parse(uri), options, options.quality.pixels / 4, pdf) // softer, but there
+                                addPage(draw(uri, options.quality.pixels / 4), options, pdf) // softer, but there
                             }
                             if (!added) problems[uri] = "Folio couldn't read this picture."
                         } catch (_: OutOfMemoryError) {
@@ -73,13 +82,17 @@ object ImagesToPdf {
             }
         }
 
-    private suspend fun addPage(context: Context, uri: Uri, options: PdfOptions, pixels: Int, pdf: JpegPdfWriter): Boolean {
-        val source = Pictures.loadFor(context, uri, Resize.Pixels(pixels)) ?: return false
-        val page = Pictures.render(source.bitmap, CropArea(0, 0, source.bitmap.width, source.bitmap.height), source.width, source.height)
-        source.bitmap.recycle()
+    private suspend fun wholePicture(context: Context, uri: Uri, pixels: Int): Bitmap? {
+        val source = Pictures.loadFor(context, uri, Resize.Pixels(pixels)) ?: return null
+        return Pictures.render(source.bitmap, CropArea(0, 0, source.bitmap.width, source.bitmap.height), source.width, source.height).also { source.bitmap.recycle() }
+    }
+
+    private fun addPage(page: Bitmap?, options: PdfOptions, pdf: JpegPdfWriter): Boolean {
+        if (page == null) return false
         val jpeg = Pictures.jpeg(page, options.quality.jpeg)
+        val (width, height) = page.width to page.height
         page.recycle()
-        pdf.addPage(jpeg, source.width, source.height, PageLayout.place(source.width, source.height, options.paper, options.margin.points))
+        pdf.addPage(jpeg, width, height, PageLayout.place(width, height, options.paper, options.margin.points))
         return true
     }
 }

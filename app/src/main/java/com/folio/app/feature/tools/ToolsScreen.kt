@@ -20,10 +20,11 @@ import com.folio.app.core.designsystem.components.SheetRow
 
 /** Small offline jobs for files. Each tool makes a new file and leaves the original alone. */
 @Composable
-fun ToolsScreen(onBack: () -> Unit, onExamPhoto: () -> Unit, onImageTools: () -> Unit, onMakePdf: () -> Unit, onPdfToImages: () -> Unit, onPdfPages: () -> Unit) {
+fun ToolsScreen(onBack: () -> Unit, onScan: () -> Unit, onExamPhoto: () -> Unit, onImageTools: () -> Unit, onMakePdf: () -> Unit, onPdfToImages: () -> Unit, onPdfPages: () -> Unit) {
     Scaffold(topBar = { FolioTopBar("Tools", onBack = onBack) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = Spacing.contentMaxWidth).verticalScroll(rememberScrollState())) {
+                SheetRow(R.drawable.ic_scan, "Scan a document", onScan, supporting = "Paper to a clean PDF, with your camera")
                 SheetRow(R.drawable.ic_id_card, "Photo and signature for forms", onExamPhoto, supporting = "Exact pixels and KB for exam and job applications")
                 SheetRow(R.drawable.ic_image, "Resize and convert pictures", onImageTools, supporting = "Smaller, cropped or rotated, as JPG, PNG or WebP")
                 SheetRow(R.drawable.ic_picture_as_pdf, "Pictures to PDF", onMakePdf, supporting = "Photos or scans in one PDF, in the order you want")
