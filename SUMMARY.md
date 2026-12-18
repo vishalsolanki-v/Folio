@@ -138,7 +138,8 @@ Where to look for what:
 
 **Ideas for later**
 
-1. Fill and sign PDF forms
+1. Fill and sign PDF forms: **built for 1.2.0** on the branch `feat/fill-sign`, with a 15 MB app (from 25 MB). Not
+   merged; waits for 1.1.0 to go out first.
 2. Merge, compress and password-protect PDFs (a library has to be chosen first)
 3. Hindi
 4. Read aloud, with the phone's own offline voices

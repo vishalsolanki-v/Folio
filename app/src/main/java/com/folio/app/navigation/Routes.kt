@@ -46,6 +46,7 @@ import kotlinx.serialization.Serializable
 /** @param uri the PDF, or null to ask for one */
 @Serializable data class PdfToImages(val uri: String? = null)
 @Serializable data class PdfPages(val uri: String? = null)
+@Serializable data class FillSign(val uri: String? = null)
 
 @Serializable data object Settings
 

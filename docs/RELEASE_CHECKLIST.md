@@ -54,6 +54,8 @@ checks below and stops at the first that fails. They are listed for doing it by 
 - [ ] **Signature schemes:** `apksigner verify --verbose` shows v2 as `true` (and v3, if it has been enabled).
 - [ ] **Permissions:** `$BT/aapt2 dump permissions Folio-<version>.apk` lists only `online.vishalsolanki.folio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. No `INTERNET`, no `ACCESS_NETWORK_STATE`, no storage permission.
 - [ ] **Identity:** `$BT/aapt2 dump badging Folio-<version>.apk` shows `package: name='online.vishalsolanki.folio'` with the new `versionCode` and `versionName`, and `targetSdkVersion` as intended.
+- [ ] **Processor types:** `unzip -l Folio-<version>.apk | grep -o 'lib/[^/]*' | sort -u` lists only `lib/arm64-v8a` and
+  `lib/armeabi-v7a`. The APK is about 16 MB.
 - [ ] **16 KB alignment:** `$BT/zipalign -c -P 16 -v 4 Folio-<version>.apk` ends with `Verification successful`.
 - [ ] **No dependency-metadata block:** the signing-block script (TEST_MATRIX section R) prints no `0x504b4453` (DIST-1).
 - [ ] **Size** is noted and compared with the last release (1.0.0 was 24.8 MB). Any large jump is explained.

@@ -3,6 +3,30 @@
 What changed in each Folio release. The newest is at the top. Each entry is also the text of its
 [GitHub release](https://github.com/vishalsolanki-v/Folio/releases).
 
+## 1.2.0 (not released yet)
+
+Fill in and sign PDFs on your phone, and a much smaller app.
+
+### New
+
+- **Fill in and sign a PDF.** Type into a form's own boxes: tap a blue box, or open the list of boxes. Tick boxes, pick
+  from lists, and add text, ticks, today's date and your signature anywhere on any PDF, also on scanned forms without
+  boxes. Pinch to zoom, drag things into place, make them bigger or smaller, and undo. Sign with your finger, or take
+  your signature from a photo of it on paper, in black or blue. Folio can remember it, only on your phone; Settings can
+  forget it. You get a new PDF, and the original stays as it is. A locked PDF keeps its password.
+  - Hindi and other scripts are written correctly. Where a form's box can't hold them, the text goes on the page over
+    the box, and Folio tells you.
+  - A PDF that already has a digital signature shows that signature as changed after you add to it. Folio says so
+    before you start.
+  - Your signature is a picture of your signature, as in other free apps. It is not a certificate-based digital
+    signature, which some government and company websites ask for.
+
+### Changed
+
+- **Folio is 40% smaller: about 15 MB instead of 25 MB.** It now carries only what phones use: the parts for Intel
+  processors, used by computer emulators, and conversion tables for old Chinese, Japanese and Korean text encodings that
+  Folio never used are left out.
+
 ## 1.1.0 (not released yet)
 
 Folio can now do everyday jobs with your files, not only open them: six offline tools for pictures and PDFs, plus

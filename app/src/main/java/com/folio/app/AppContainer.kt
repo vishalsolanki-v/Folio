@@ -69,5 +69,6 @@ class AppContainer(val context: Context) {
     }
 
     /** Widgets and the shortcuts behind the app icon. */
+    val signatures by lazy { com.folio.app.core.fill.SignatureStore(context) }
     val homeScreen by lazy { HomeScreenItems(context, library, settings, scope) }
 }

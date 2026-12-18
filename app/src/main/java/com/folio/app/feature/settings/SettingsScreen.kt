@@ -1,5 +1,9 @@
 package com.folio.app.feature.settings
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.selection.toggleable
@@ -146,6 +150,7 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
     )
     if (s.keepCopies) CopiesLimit(s.copiesLimitMb, vm)
     ClickRow("Clear recents and copies", onClick = { confirmClear = true })
+    SavedSignature()
 
     PrivacyCard()
 
@@ -173,6 +178,26 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
             onDismiss = { confirmClear = false },
         )
     }
+}
+
+/** Forgets the signature Fill and sign remembers. Shown only while one is kept. */
+@Composable
+private fun SavedSignature() {
+    val signatures = appContainer().signatures
+    var saved by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { saved = withContext(Dispatchers.IO) { signatures.keepsAny() } }
+    var asking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    if (!saved) return
+    ClickRow("Forget my saved signature", supporting = "Kept only in Folio, for Fill and sign.", onClick = { asking = true })
+    if (asking) ConfirmDialog(
+        title = "Forget your signature?",
+        text = "Folio removes the signature it keeps for Fill and sign. PDFs you already signed stay as they are.",
+        confirmLabel = "Forget",
+        onConfirm = { asking = false; saved = false; scope.launch(Dispatchers.IO) { signatures.forget() } },
+        dismissLabel = "Cancel",
+        onDismiss = { asking = false },
+    )
 }
 
 /** How much space the private copies may take. Asks first when a lower limit would delete some of them now. */

@@ -1,6 +1,6 @@
 # Folio privacy policy
 
-_Last updated: 17 December 2026_
+_Last updated: 18 December 2026_
 
 Folio is a file viewer and editor that works entirely on your phone.
 
@@ -37,6 +37,10 @@ another app does with a file you chose to hand to it.
 **You are in control.** Settings → "Clear recents and copies" deletes your Recents list, the private copies and the
 pages you stopped at. Bookmarks, added folders, unsaved edits and settings stay, because you made those on purpose: you can remove
 bookmarks and folders one by one. Uninstalling Folio deletes all of it. Files you saved yourself stay on your phone.
+
+**Your signature stays on your phone.** If you ask Fill and sign to remember your signature, Folio keeps it in its own
+private storage, which is not backed up. Settings → "Forget my saved signature" deletes it, and so does uninstalling
+Folio. A signature you take from a photo is kept the same way; the photo itself is not kept.
 
 **Scanning uses your phone's own camera app.** Folio can't see the camera. The camera app hands it only the photo you
 accept, which stays in Folio's private storage and is deleted when you leave the scanner.

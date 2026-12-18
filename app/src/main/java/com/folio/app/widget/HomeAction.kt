@@ -29,7 +29,8 @@ enum class HomeAction(@StringRes val label: Int, @DrawableRes val icon: Int, @Dr
     Resize(R.string.tool_resize, R.drawable.ic_crop, R.drawable.shortcut_resize, ImageTools()),
     PicturesToPdf(R.string.tool_make_pdf, R.drawable.ic_picture_as_pdf, R.drawable.shortcut_make_pdf, MakePdf()),
     Pages(R.string.tool_pdf_pages, R.drawable.ic_content_copy, null, PdfPages()),
-    PdfToPictures(R.string.tool_pdf_to_pictures, R.drawable.ic_image, null, PdfToImages());
+    PdfToPictures(R.string.tool_pdf_to_pictures, R.drawable.ic_image, null, PdfToImages()),
+    FillSign(R.string.tool_fill_sign, R.drawable.ic_signature, null, com.folio.app.navigation.FillSign());
 
     fun intent(context: Context): Intent = Intent(context, MainActivity::class.java)
         .setAction(Intent.ACTION_VIEW) // shortcuts must have one

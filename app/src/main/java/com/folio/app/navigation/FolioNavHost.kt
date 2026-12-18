@@ -30,6 +30,7 @@ import com.folio.app.feature.tools.ExamPhotoScreen
 import com.folio.app.feature.tools.ImageToolsScreen
 import com.folio.app.feature.tools.ImagesToPdfScreen
 import com.folio.app.feature.tools.PdfPagesScreen
+import com.folio.app.feature.tools.FillSignScreen
 import com.folio.app.feature.tools.PdfToImagesScreen
 import com.folio.app.feature.tools.ScanScreen
 import com.folio.app.feature.tools.ToolsScreen
@@ -105,14 +106,15 @@ fun FolioNavHost(
             )
         }
         composable<Viewer> {
-            ViewerScreen(onBack = ::back, onEdit = { navController.go(Editor(it)) }, onOpen = { navController.go(it) }, onExamPhoto = { navController.go(ExamPhoto(it)) }, onImageTools = { navController.go(ImageTools(it)) }, onMakePdf = { navController.go(MakePdf(it)) }, onPdfToImages = { navController.go(PdfToImages(it)) }, onPdfPages = { navController.go(PdfPages(it)) })
+            ViewerScreen(onBack = ::back, onEdit = { navController.go(Editor(it)) }, onOpen = { navController.go(it) }, onExamPhoto = { navController.go(ExamPhoto(it)) }, onImageTools = { navController.go(ImageTools(it)) }, onMakePdf = { navController.go(MakePdf(it)) }, onPdfToImages = { navController.go(PdfToImages(it)) }, onPdfPages = { navController.go(PdfPages(it)) }, onFillSign = { navController.go(FillSign(it)) })
         }
-        composable<Tools> { ToolsScreen(onBack = ::back, onScan = { navController.go(Scan) }, onExamPhoto = { navController.go(ExamPhoto()) }, onImageTools = { navController.go(ImageTools()) }, onMakePdf = { navController.go(MakePdf()) }, onPdfToImages = { navController.go(PdfToImages()) }, onPdfPages = { navController.go(PdfPages()) }) }
+        composable<Tools> { ToolsScreen(onBack = ::back, onScan = { navController.go(Scan) }, onExamPhoto = { navController.go(ExamPhoto()) }, onImageTools = { navController.go(ImageTools()) }, onMakePdf = { navController.go(MakePdf()) }, onPdfToImages = { navController.go(PdfToImages()) }, onPdfPages = { navController.go(PdfPages()) }, onFillSign = { navController.go(FillSign()) }) }
         composable<Scan> { ScanScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<ExamPhoto> { ExamPhotoScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<ImageTools> { ImageToolsScreen(onBack = ::back) }
         composable<MakePdf> { ImagesToPdfScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<PdfToImages> { PdfToImagesScreen(onBack = ::back) }
+        composable<FillSign> { FillSignScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<PdfPages> { PdfPagesScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<Editor> {
             EditorScreen(
