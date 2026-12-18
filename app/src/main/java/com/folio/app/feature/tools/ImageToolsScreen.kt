@@ -1,5 +1,8 @@
 package com.folio.app.feature.tools
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -90,12 +93,14 @@ fun ImageToolsScreen(onBack: () -> Unit) {
         CropScreen(crop, onChange = vm::changeCrop, onShape = vm::shapeCrop, onTurn = vm::turnCrop, onReset = vm::resetCrop, onCancel = { vm.closeCrop(keep = false) }, onDone = { vm.closeCrop(keep = true) })
         return
     }
+    var shared by rememberSaveable(state.results.map { it.file.path }) { mutableStateOf(false) } // another app has it now
+    val leave = askBeforeLeaving(state.running, state.unsaved.isNotEmpty() && !shared, onBack)
     ImageToolsContent(
         state = state,
         list = list,
         imageLoader = container.imageLoader,
         snackbar = snackbar,
-        onBack = onBack,
+        onBack = leave,
         onAdd = { pick.launch(arrayOf("image/*")) },
         onCrop = vm::crop,
         onRemove = vm::remove,
@@ -103,7 +108,7 @@ fun ImageToolsScreen(onBack: () -> Unit) {
         onStart = vm::start,
         onCancel = vm::cancel,
         onSave = { if (GallerySaver.canSaveDirectly) vm.save() else folder.launch(null) },
-        onShare = { vm.share(context) },
+        onShare = { shared = true; vm.share(context) },
     )
 }
 
@@ -173,7 +178,11 @@ private fun Options(options: ImageOptions, enabled: Boolean, onChange: (ImageOpt
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.screen),
             )
-        }
+        } else Text(
+            "PNG keeps every detail, so it has no KB limit. Choose JPG or WebP for a small file.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.screen),
+        )
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .toggleable(options.keepDate, enabled = enabled, role = Role.Switch) { change(options.copy(keepDate = it)) }

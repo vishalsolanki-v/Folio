@@ -16,7 +16,7 @@ import java.io.File
 
 /** Hands files to other apps (Share, Open with another app) with a read grant. */
 object Sharing {
-    private fun findActivity(context: Context): android.app.Activity? {
+    fun findActivity(context: Context): android.app.Activity? {
         var current: Context? = context
         val visited = HashSet<Context>()
         while (current != null && visited.add(current)) {

@@ -96,4 +96,38 @@ class EditorViewModelTest {
         awaitSaved(vm, 1)
         assertTrue(ready(vm).dirty)
     }
+
+    /** The screen passes its text on a moment after the last key, which can be after a quick Save. */
+    @Test fun aLateTextUpdateAfterSavingDoesNotAskToDiscard() {
+        val vm = editorFor(file("late.txt", "original"))
+        val target = file("late-target.txt", "")
+        instrumentation.runOnMainSync {
+            vm.markDirty()
+            vm.save("edited")
+            vm.saveCopy(target, fallbackText = "")
+        }
+        awaitSaved(vm, 1)
+        instrumentation.runOnMainSync { vm.updateText("edited") }
+        assertTrue(!ready(vm).dirty)
+    }
+
+    /** Save in the closing dialog, but the user typed on: later saves must not close the editor. */
+    @Test fun onlyTheSaveThatWasAskedToCloseCloses() {
+        val uri = file("close.txt", "original")
+        val target = file("close-target.txt", "")
+        val vm = editorFor(uri)
+        instrumentation.runOnMainSync {
+            vm.markDirty()
+            vm.save("first", closeAfter = true)
+            vm.saveCopy(target, fallbackText = "")
+            vm.markDirty()
+        }
+        awaitSaved(vm, 1)
+        instrumentation.runOnMainSync {
+            vm.save("second")
+            vm.saveCopy(target, fallbackText = "")
+        }
+        awaitSaved(vm, 2)
+        assertTrue(!ready(vm).closeRequested)
+    }
 }

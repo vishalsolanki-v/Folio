@@ -38,8 +38,7 @@ class FolderViewModel(
     val state: StateFlow<FolderUiState> = _state
     private var sort = FolderSort.Name
 
-    init { reload() }
-
+    /** Called whenever the screen comes to the front: files may have been renamed, added or deleted meanwhile. */
     fun reload() = viewModelScope.launch {
         val entries = withContext(Dispatchers.IO) { runCatching { DocumentTree.list(context, treeUri, route.docId) }.getOrNull() }
         _state.value = if (entries == null) FolderUiState.Unavailable else FolderUiState.Ready(sorted(entries), sort)

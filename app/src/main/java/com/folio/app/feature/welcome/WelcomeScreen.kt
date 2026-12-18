@@ -55,6 +55,7 @@ import com.folio.app.core.designsystem.components.PillStyle
 import com.folio.app.core.designsystem.components.SheetRow
 import com.folio.app.widget.ContinueWidget
 import com.folio.app.widget.HomeAction
+import com.folio.app.widget.rememberWidgetOffer
 import kotlinx.coroutines.launch
 
 private const val PAGES = 3
@@ -63,12 +64,13 @@ private const val PAGES = 3
 @Composable
 fun WelcomeScreen(onDone: () -> Unit, onTry: (HomeAction) -> Unit) {
     val container = appContainer()
+    val offerWidget = rememberWidgetOffer(container.homeScreen)
     // Trying a tool counts as having seen the guide; Back still returns to it.
     fun seen() = container.scope.launch { container.settings.setWelcomeSeen(true) }
     Welcome(
         onDone = { seen(); onDone() },
         onTry = { seen(); onTry(it) },
-        onAddWidget = remember { if (container.homeScreen.canOffer) ({ container.homeScreen.offer(ContinueWidget::class.java) }) else null },
+        onAddWidget = if (remember { container.homeScreen.canOffer }) ({ offerWidget(ContinueWidget::class.java) }) else null,
     )
 }
 
@@ -88,7 +90,8 @@ private fun Welcome(onDone: () -> Unit, onTry: (HomeAction) -> Unit, onAddWidget
             when (page) {
                 0 -> Page("Open almost any file", "Tap a file in WhatsApp, Gmail or Files and choose Folio. Or tap Open file in Folio.") { Formats() }
                 1 -> Page("Small jobs, done on this phone", "Tap one to try it. Your original files are never changed, and everything is also under Tools.") { Jobs(onTry) }
-                else -> Page("Carry on where you stopped", "PDFs open at the page you left, and you can bookmark pages. Add this to your home screen to carry on with one tap.") { Reading(onAddWidget) }
+                else -> Page("Carry on where you stopped", if (onAddWidget != null) "PDFs open at the page you left, and you can bookmark pages. Add this to your home screen to carry on with one tap."
+                    else "PDFs open at the page you left, and you can bookmark pages. Folio also has a widget that takes you back with one tap.") { Reading(onAddWidget) }
             }
         }
         Row(

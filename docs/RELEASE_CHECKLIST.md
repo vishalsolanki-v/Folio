@@ -19,7 +19,7 @@ _The quality gate for every release. It adds checks on top of the steps in [`rel
 
 ## 2. Automated checks (must all pass)
 
-- [ ] `./gradlew testDebugUnitTest` passes (204 tests at 1.1.0).
+- [ ] `./gradlew testDebugUnitTest` passes (225 tests at 1.1.0).
 - [ ] `./gradlew lintDebug` has no new errors.
 - [ ] `./gradlew :app:licensee` passes, and any new dependency's licence has been reviewed.
 - [ ] `./gradlew connectedDebugAndroidTest` passes on an **API 37** emulator and an **API 26** emulator. These tests wipe Folio's Recents (`HomeRemoveUndoTest`), so never run them on a personal phone.

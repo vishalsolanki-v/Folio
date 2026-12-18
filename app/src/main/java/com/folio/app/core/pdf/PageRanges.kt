@@ -11,7 +11,9 @@ object PageRanges {
     fun parse(text: String, pageCount: Int): List<Int>? {
         if (text.isBlank()) return (0 until pageCount).toList()
         val pages = LinkedHashSet<Int>()
-        val tidy = text.replace('–', '-').replace('—', '-').replace(Regex("\\s*-\\s*"), "-")
+        // Digits and commas of any script: ३ is 3.
+        val plain = text.map { c -> if (c.isDigit()) Character.digit(c, 10).digitToChar() else if (c == '،' || c == '、' || c == '，') ',' else c }.joinToString("")
+        val tidy = plain.replace('–', '-').replace('—', '-').replace(Regex("\\s*-\\s*"), "-")
         for (part in tidy.split(',', ';', ' ', '\n').filter { it.isNotEmpty() }) {
             val (from, to) = PART.matchEntire(part)?.destructured ?: return null
             val first = from.toIntOrNull() ?: return null

@@ -1,5 +1,7 @@
 package com.folio.app.feature.folder
 
+import com.folio.app.core.designsystem.components.ConfirmDialog
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +60,19 @@ fun FolderScreen(
     var sortMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
 
+    var confirmRemove by remember { mutableStateOf(false) }
+    if (confirmRemove) ConfirmDialog(
+        title = "Remove this folder?",
+        text = "The folder and its files stay on your phone. Files you opened from it won't open from Recents any more, unless you add the folder again.",
+        confirmLabel = "Remove",
+        onConfirm = { confirmRemove = false; vm.removeFolder(onFolderRemoved) },
+        dismissLabel = "Cancel",
+        onDismiss = { confirmRemove = false },
+    )
+    LifecycleResumeEffect(Unit) {
+        vm.reload()
+        onPauseOrDispose {}
+    }
     Scaffold(
         topBar = {
             FolioTopBar(vm.route.title, onBack = onBack) {
@@ -86,7 +101,7 @@ fun FolderScreen(
                             DropdownMenuItem(
                                 text = { Text("Remove folder") },
                                 leadingIcon = { Icon(painterResource(R.drawable.ic_close), null) },
-                                onClick = { moreMenu = false; vm.removeFolder(onFolderRemoved) },
+                                onClick = { moreMenu = false; confirmRemove = true },
                             )
                         }
                     }

@@ -106,4 +106,19 @@ class XlsxReaderTest {
         assertEquals(listOf("A", "Z", "AA", "AZ", "BA", "ZZ", "AAA"), listOf(0, 25, 26, 51, 52, 701, 702).map(::columnName))
         listOf(0, 25, 26, 51, 52, 701, 702, 16383).forEach { assertEquals(it, columnIndex(columnName(it) + "12")) }
     }
+
+    @Test fun numbersLookTheSameHoweverTheyAreRead() {
+        val raw = listOf("0", "-0", "7", "-12.5", "0.5", "-0.5", "007", "1.50", "5.", ".5", "123456789012345", "1234567890123456", "1e3", "-", "0.0", "12.0")
+        val reader = workbook(mapOf("S" to "<row r=\"1\">" + raw.joinToString("") { "<c><v>$it</v></c>" } + "</row>"))
+        val shown = reader.readSheet(reader.sheets[0]).rows[0].toList()
+        assertEquals(listOf("0", "0", "7", "-12.5", "0.5", "-0.5", "7", "1.5", "5", "0.5", "123456789012345", "1234567890123460", "1000", "-", "0", "12"), shown)
+    }
+
+    @Test fun theFirstRowsComeEarlyAndReadingCanBeStopped() {
+        val reader = workbook(mapOf("S" to (1..2000).joinToString("") { "<row r=\"$it\"><c><v>$it</v></c></row>" }))
+        var first = 0
+        assertEquals(2000, reader.readSheet(reader.sheets[0], onFirstRows = { first = it.rows.size }).rows.size)
+        assertEquals(XlsxReader.FIRST_ROWS, first)
+        assertTrue(runCatching { reader.readSheet(reader.sheets[0], stop = { true }) }.exceptionOrNull() is java.util.concurrent.CancellationException)
+    }
 }

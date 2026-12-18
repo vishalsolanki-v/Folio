@@ -1,5 +1,9 @@
 package com.folio.app.feature.tools
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyListState
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -113,6 +117,7 @@ fun ScanScreen(onBack: () -> Unit, onOpenFile: (String) -> Unit) {
         vm.messageShown()
         if (answer == SnackbarResult.ActionPerformed && uri != null) onOpenFile(uri)
     }
+    val list = rememberLazyListState() // out here, so it is where it was after setting corners
     val editing = state.editing
     if (editing != null) {
         CornersScreen(editing, onChange = vm::setCorners, onCancel = vm::cancelEdit, onDone = vm::doneEdit)
@@ -120,7 +125,7 @@ fun ScanScreen(onBack: () -> Unit, onOpenFile: (String) -> Unit) {
     }
     BackHandler(enabled = state.unsaved, onBack = ::leave)
     ScanContent(
-        state, snackbar, onBack = ::leave, onPhoto = ::photograph, onChoose = { pick.launch(arrayOf("image/*")) },
+        state, list, snackbar, onBack = ::leave, onPhoto = ::photograph, onChoose = { pick.launch(arrayOf("image/*")) },
         onEdit = { vm.edit(it) }, onTurn = vm::turn, onRemove = vm::remove, onMove = vm::move,
         onLook = vm::setLook, onPaper = vm::setPaper, onQuality = vm::setQuality,
         onStart = vm::start, onCancel = vm::cancel, onSave = { saveAs.launch(vm.outputName()) }, onShare = { vm.share(context) },
@@ -138,6 +143,7 @@ fun ScanScreen(onBack: () -> Unit, onOpenFile: (String) -> Unit) {
 @Composable
 internal fun ScanContent(
     state: ScanState,
+    list: LazyListState,
     snackbar: SnackbarHostState,
     onBack: () -> Unit,
     onPhoto: () -> Unit,
@@ -154,8 +160,7 @@ internal fun ScanContent(
     onSave: () -> Unit,
     onShare: () -> Unit,
 ) {
-    val list = rememberLazyListState()
-    val reorder = rememberReorderState(list, first = 1, onMove)
+    val reorder = rememberReorderState(list, first = 1, count = state.pages.size, onMove)
     val empty = state.pages.isEmpty() && state.adding == 0
     Scaffold(
         topBar = {
@@ -195,7 +200,8 @@ internal fun ScanContent(
 
 @Composable
 private fun Start(onPhoto: () -> Unit, onChoose: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = Spacing.xxl), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    // Scrolls on a phone on its side, where the buttons would be out of reach.
+    Column(Modifier.fillMaxSize().wrapContentHeight().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xxl, vertical = Spacing.lg), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(painterResource(R.drawable.ic_scan), contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(72.dp))
         Text("Paper to a clean PDF", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = Spacing.xl, bottom = Spacing.sm))
         Text(

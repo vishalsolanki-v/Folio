@@ -1,5 +1,6 @@
 package com.folio.app.core.image
 
+import android.graphics.ColorSpace
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -87,7 +88,10 @@ object Pictures {
         runCatching {
             val resolver = context.contentResolver
             val (width, height) = storedSize(context, uri)
-            val options = BitmapFactory.Options().apply { inSampleSize = sampleFor(width, height) }
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sampleFor(width, height)
+                inPreferredColorSpace = ColorSpace.get(ColorSpace.Named.SRGB) // converting later would take a second copy in memory
+            }
             val stored = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) } ?: return@runCatching null
             val orientation = runCatching {
                 resolver.openInputStream(uri)?.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }

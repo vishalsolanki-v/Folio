@@ -1,5 +1,9 @@
 package com.folio.app.formats.pdf
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import java.io.FileNotFoundException
 import android.content.Context
 import android.graphics.Bitmap
 import android.print.PrintDocumentAdapter
@@ -129,6 +133,10 @@ object PdfViewer : FormatViewer {
                 PdfLoad.Locked(wrong = e.wrongPassword)
             } catch (_: OutOfMemoryError) {
                 PdfLoad.Failed("This file is too large to preview on this phone.")
+            } catch (_: FileNotFoundException) {
+                PdfLoad.Failed("This file is no longer available.")
+            } catch (_: SecurityException) {
+                PdfLoad.Failed("Folio may no longer open this file. Open it again from the app it came from.")
             } catch (_: Throwable) {
                 PdfLoad.Failed("This file looks damaged, so Folio can't show it.")
             }
@@ -145,7 +153,8 @@ object PdfViewer : FormatViewer {
                 DisposableEffect(l.handle) { onDispose { l.handle.close() } }
                 LaunchedEffect(l.handle) {
                     state.infoExtras = l.handle.info()
-                    state.contents = l.handle.contents()
+                    // A damaged outline is no reason not to show the pages.
+                    state.contents = try { l.handle.contents() } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() }
                 }
                 PdfPages(l.handle, state, onTap, modifier)
             }
@@ -184,6 +193,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
 
     var zoom by remember(handle) { mutableFloatStateOf(1f) }
     var panX by remember(handle) { mutableFloatStateOf(0f) }
+    var panY by remember(handle) { mutableFloatStateOf(0f) }
     // The zoom pages are rendered for; follows [zoom] once a pinch has settled.
     var renderZoom by remember(handle) { mutableFloatStateOf(1f) }
     LaunchedEffect(handle) {
@@ -200,7 +210,8 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
             return@LaunchedEffect
         }
         delay(300)
-        matches = handle.search(query)
+        state.searching = true
+        try { matches = handle.search(query) } finally { state.searching = false }
         state.matchCount = matches.size
         if (state.matchIndex >= matches.size) state.matchIndex = 0
     }
@@ -257,6 +268,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
         state.jumpToPage?.coerceIn(0, handle.pages.lastIndex)?.let { page ->
             measure(page)
             listState.scrollToItem(page)
+            panY = Float.MAX_VALUE // zoomed in, show the top of it; kept within the limits where it is used
         }
         state.jumpToPage = null
     }
@@ -280,6 +292,32 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
             val pageHeight = pageWidthPx / handle.pages[match.page].aspect(crop)
             val top = ((match.rects.minOfOrNull { it.top } ?: 0f) - crop.top) / crop.height
             listState.scrollToItem(match.page, (top * pageHeight - viewportHeight / 3f).toInt().coerceAtLeast(0))
+            if (zoom > 1f) { // bring the hit to the middle, and to the same height it has without zoom
+                val rect = match.rects.firstOrNull() ?: return@LaunchedEffect
+                val x = (widthPx - pageWidthPx) / 2f + (rect.centerX() - crop.left) / crop.width * pageWidthPx
+                panX = ((widthPx / 2f - x) * zoom).coerceIn(-maxPan(widthPx, zoom), maxPan(widthPx, zoom))
+                panY = viewportHeight / 6f * (zoom - 1)
+            }
+        }
+        // The list itself ends where its first and last page do. Zoomed in, only the middle of it is on screen, so
+        // what it can't scroll any further moves the picture instead, until the very edge is in view.
+        val edges = remember(listState, viewportHeight) {
+            object : NestedScrollConnection {
+                private fun move(by: Float): Float {
+                    val limit = maxPan(viewportHeight, zoom)
+                    val now = panY.coerceIn(-limit, limit)
+                    val next = (now + by * zoom).coerceIn(-limit, limit)
+                    panY = next
+                    return (next - now) / zoom
+                }
+                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                    if (zoom <= 1f || panY * available.y >= 0) return Offset.Zero
+                    val back = available.y.coerceIn(-abs(panY) / zoom, abs(panY) / zoom) // to the middle first
+                    return Offset(0f, move(back))
+                }
+                override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+                    if (zoom <= 1f || available.y == 0f) Offset.Zero else Offset(0f, move(available.y))
+            }
         }
 
         LazyColumn(
@@ -288,17 +326,19 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
             verticalArrangement = Arrangement.spacedBy(pageGap),
             modifier = Modifier
                 .fillMaxSize()
-                .pinchToZoom(widthPx, { zoom }, { z, p -> zoom = z; panX = p }, { panX })
+                .nestedScroll(edges)
+                .pinchToZoom(widthPx, viewportHeight, { zoom }, { z, x, y -> zoom = z; panX = x; panY = y }, { panX }, { panY })
                 .pointerInput(onTap) {
                     detectTapGestures(
                         onTap = { onTap() },
                         onDoubleTap = { tap ->
-                            // Toggle 1x <-> 2.5x around the tapped point (horizontally; the list scroll handles vertical).
+                            // Toggle 1x <-> 2.5x around the tapped point.
                             if (zoom > 1.01f) {
-                                zoom = 1f; panX = 0f
+                                zoom = 1f; panX = 0f; panY = 0f
                             } else {
                                 zoom = 2.5f
                                 panX = ((widthPx / 2f - tap.x) * (zoom - 1)).coerceIn(-maxPan(widthPx, zoom), maxPan(widthPx, zoom))
+                                panY = ((viewportHeight / 2f - tap.y) * (zoom - 1)).coerceIn(-maxPan(viewportHeight, zoom), maxPan(viewportHeight, zoom))
                             }
                         },
                     )
@@ -307,6 +347,7 @@ private fun PdfPages(handle: PdfDocumentHandle, state: ViewerState, onTap: () ->
                     scaleX = zoom
                     scaleY = zoom
                     translationX = panX
+                    translationY = panY.coerceIn(-maxPan(viewportHeight, zoom), maxPan(viewportHeight, zoom))
                 },
         ) {
             itemsIndexed(handle.pages, key = { index, _ -> index }) { index, size ->
@@ -407,15 +448,16 @@ internal fun renderWidth(baseWidth: Int, zoom: Float, size: PageSize): Int {
     return minOf((wanted / 256 * 256).coerceAtLeast(baseWidth), byPixels)
 }
 
-private fun maxPan(widthPx: Int, zoom: Float) = widthPx * (zoom - 1) / 2f
+/** How far a picture as large as the screen can move at [zoom] before its edge comes in. */
+private fun maxPan(side: Int, zoom: Float) = side * (zoom - 1) / 2f
 
 /**
- * Two-finger pinch zooms the whole page column (around the pinch point horizontally) and one finger pans sideways
+ * Two-finger pinch zooms the whole page column around the pinch point, and one finger pans sideways
  * while zoomed. Watches the Initial pass so it sees touches before the list; it only consumes multi-touch, so
  * one-finger vertical scrolling stays with the list.
  */
-private fun Modifier.pinchToZoom(widthPx: Int, zoom: () -> Float, onChange: (zoom: Float, panX: Float) -> Unit, panX: () -> Float) =
-    pointerInput(widthPx) {
+private fun Modifier.pinchToZoom(widthPx: Int, heightPx: Int, zoom: () -> Float, onChange: (zoom: Float, panX: Float, panY: Float) -> Unit, panX: () -> Float, panY: () -> Float) =
+    pointerInput(widthPx, heightPx) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             do {
@@ -426,13 +468,15 @@ private fun Modifier.pinchToZoom(widthPx: Int, zoom: () -> Float, onChange: (zoo
                     val newZoom = (oldZoom * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
                     val centroid = event.calculateCentroid(useCurrent = true)
                     // Keep the content under the pinch centre where it is: x' = c - (c - x) * new/old.
-                    val center = widthPx / 2f
-                    val anchored = (panX() - (centroid.x - center)) * (newZoom / oldZoom) + (centroid.x - center)
-                    onChange(newZoom, anchored.coerceIn(-maxPan(widthPx, newZoom), maxPan(widthPx, newZoom)))
+                    fun anchored(pan: Float, at: Float, side: Int): Float {
+                        val fromCenter = at - side / 2f
+                        return ((pan.coerceIn(-maxPan(side, oldZoom), maxPan(side, oldZoom)) - fromCenter) * (newZoom / oldZoom) + fromCenter).coerceIn(-maxPan(side, newZoom), maxPan(side, newZoom))
+                    }
+                    onChange(newZoom, anchored(panX(), centroid.x, widthPx), anchored(panY(), centroid.y, heightPx))
                     event.changes.forEach { it.consume() }
                 } else if (pressed.size == 1 && zoom() > 1f) {
                     val dx = pressed[0].positionChange().x
-                    onChange(zoom(), (panX() + dx).coerceIn(-maxPan(widthPx, zoom()), maxPan(widthPx, zoom())))
+                    onChange(zoom(), (panX() + dx).coerceIn(-maxPan(widthPx, zoom()), maxPan(widthPx, zoom())), panY())
                 }
             } while (event.changes.any { it.pressed })
         }

@@ -23,7 +23,7 @@ class ErrorStateTest {
 
     /** "File info" used to be squeezed onto two lines beside the longer button. */
     @Test fun buttonsAreNeverSqueezed() {
-        compose.setContent { FolioTheme { Box(Modifier.requiredWidth(360.dp)) { ViewerError() } } }
+        compose.setContent { FolioTheme { Box(Modifier.requiredWidth(300.dp)) { ViewerError() } } }
         fun button(text: String) = compose.onNode(hasText(text) and hasClickAction()).getUnclippedBoundsInRoot()
         val open = button("Open with another app")
         val info = button("File info")

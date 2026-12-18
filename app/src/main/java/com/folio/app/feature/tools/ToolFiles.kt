@@ -1,5 +1,13 @@
 package com.folio.app.feature.tools
 
+import kotlinx.coroutines.CancellationException
+import com.folio.app.core.designsystem.components.ConfirmDialog
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.net.Uri
 import android.os.Build
@@ -55,7 +63,8 @@ internal suspend fun saveResult(
     }
     val write = prepare()
     val result = withContext(Dispatchers.IO) { write?.invoke(ContentUriTarget(context.contentResolver, target), File(context.cacheDir, "save")) }
-    if (result is SaveResult.Saved) addToRecents(container, target)
+    // The file is there, whatever becomes of its line in Recents, for example on a full phone.
+    if (result is SaveResult.Saved) try { addToRecents(container, target) } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     else if (isNew) withContext(Dispatchers.IO) {
         runCatching {
             if (target.scheme == "file") File(target.path!!).delete()
@@ -84,6 +93,27 @@ internal class ResultFolder(context: Context, private val kind: String) {
         dir = fresh()
         shared = false
     }
+}
+
+/**
+ * Back for a tool that has made something: it asks first while work runs or a result is [unsaved]. The originals are
+ * safe either way, but fifty pictures can take minutes.
+ */
+@Composable
+internal fun askBeforeLeaving(running: Boolean, unsaved: Boolean, onBack: () -> Unit): () -> Unit {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    val ask = running || unsaved
+    BackHandler(enabled = ask) { asking = true }
+    if (asking) ConfirmDialog(
+        title = if (running) "Stop and leave?" else "Leave without saving?",
+        text = if (running) "Folio is still working. What it has made so far will be lost. Your original files stay as they are."
+        else "What Folio made hasn't been saved. Your original files stay as they are.",
+        confirmLabel = "Leave",
+        onConfirm = { asking = false; onBack() },
+        dismissLabel = "Stay",
+        onDismiss = { asking = false },
+    )
+    return { if (ask) asking = true else onBack() }
 }
 
 /** For tools that save through the system dialog. A save that has begun goes on if the user leaves the screen. */

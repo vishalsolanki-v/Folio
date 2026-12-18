@@ -1,5 +1,7 @@
 package com.folio.app.core.data
 
+import com.folio.app.core.files.FileKey
+import java.io.FileInputStream
 import android.os.Build
 import com.folio.app.core.files.LocalCopies
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +49,8 @@ class Library(
         val existing = recents.get(file.uri)
         // One file can arrive under several URIs (e.g. two forms from the Downloads provider). Keep only one row; it
         // inherits a pin. shortcut: matches on name + size + type, so two distinct identical-looking files share a row.
-        val duplicates = if (file.sizeBytes >= 0) recents.sameFileOtherUri(file.uri, file.name, file.sizeBytes, file.mime) else emptyList()
+        val duplicates = if (file.sizeBytes < 0) emptyList()
+        else recents.sameFileOtherUri(file.uri, file.name, file.sizeBytes, file.mime).filterNot { differs(it, file) }
         // A lasting grant can't be taken again later, so it is never given up for a row that doesn't hold one.
         val lasting = file.persisted || existing?.persisted == true
         val keeper = if (lasting) null else duplicates.filter { it.persisted }.maxByOrNull { it.pinned }
@@ -81,6 +84,17 @@ class Library(
         return file.uri
     }
 
+    /** Two files can share a name and a size. When both copies are here that can be seen, and neither may be lost. */
+    private suspend fun differs(a: RecentFile, b: RecentFile): Boolean {
+        if (a.localCopyPath == null) return false
+        if (b.localCopyPath == null) return !b.persisted // can't tell, and the copy may be all that is left of the other one
+        return withContext(Dispatchers.IO) {
+            fun key(path: String) = runCatching { FileInputStream(path).use { FileKey.of(it.channel) } }.getOrNull()
+            val known = key(a.localCopyPath)
+            known != null && known != key(b.localCopyPath)
+        }
+    }
+
     suspend fun setPinned(uri: String, pinned: Boolean) = recents.setPinned(uri, pinned)
 
     suspend fun setPinnedAll(uris: Collection<String>, pinned: Boolean) {
@@ -111,7 +125,7 @@ class Library(
     suspend fun clearRecents() {
         recents.all().filter { it.persisted }.forEach { releasePermission(it.uri) }
         recents.deleteAll()
-        copies.clear()
+        withContext(Dispatchers.IO) { copies.clear() }
     }
 
     suspend fun addFolder(folder: PinnedFolder) {
@@ -142,7 +156,7 @@ class Library(
 
     private suspend fun forget(row: RecentFile) {
         if (row.persisted) releasePermission(row.uri)
-        copies.delete(row.uri)
+        withContext(Dispatchers.IO) { copies.delete(row.uri) }
         recents.delete(row.uri)
     }
 }

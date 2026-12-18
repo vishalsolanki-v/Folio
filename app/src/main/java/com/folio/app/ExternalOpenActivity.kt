@@ -34,7 +34,7 @@ class ExternalOpenActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val start = startDestination(intent)
+        val start = runCatching { startDestination(intent) }.getOrNull() // extras from other apps may not even unpack
         setContent {
             FolioRoot {
                 if (start != null) {
@@ -61,6 +61,7 @@ class ExternalOpenActivity : ComponentActivity() {
             }
             Intent.ACTION_SEND_MULTIPLE -> {
                 val uris = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+                    .filterNotNull().distinct() // senders get this wrong, and a list can't show one file twice
                 when (uris.size) {
                     0 -> null
                     1 -> Viewer(uris.single().toString(), source = source(uris.single()))

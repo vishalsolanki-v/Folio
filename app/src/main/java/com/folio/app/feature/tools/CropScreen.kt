@@ -141,7 +141,14 @@ private fun CropArea(crop: CropDraft, onChange: (PictureEdit) -> Unit, modifier:
                         CustomAccessibilityAction("Cut a tenth off the right") { cut(right = 0.1f) },
                         CustomAccessibilityAction("Cut a tenth off the top") { cut(top = 0.1f) },
                         CustomAccessibilityAction("Cut a tenth off the bottom") { cut(bottom = 0.1f) },
-                    )
+                    ) else {
+                        fun pull(label: String, handle: CropHandle, x: Float, y: Float) = CustomAccessibilityAction(label) { onChange(crop.edit.dragged(handle, x, y, crop.ratio, 0.05f, 0.05f)); true }
+                        customActions = listOf(
+                            pull("Move left", CropHandle.Inside, -0.1f, 0f), pull("Move right", CropHandle.Inside, 0.1f, 0f),
+                            pull("Move up", CropHandle.Inside, 0f, -0.1f), pull("Move down", CropHandle.Inside, 0f, 0.1f),
+                            pull("Smaller", CropHandle.BottomRight, -0.1f, -0.1f), pull("Larger", CropHandle.BottomRight, 0.1f, 0.1f),
+                        )
+                    }
                 }
                 .clipToBounds()
                 .pointerInput(Unit) {

@@ -1,5 +1,9 @@
 package com.folio.app.formats.sheet
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -33,6 +37,7 @@ import com.folio.app.core.model.FileFamily
 import com.folio.app.core.model.OpenedFile
 import com.folio.app.core.viewer.FormatViewer
 import com.folio.app.core.viewer.ViewerError
+import com.folio.app.core.viewer.whyNotShown
 import com.folio.app.core.viewer.ViewerState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -62,11 +67,7 @@ object SheetViewer : FormatViewer {
         val result = workbook
         when {
             result == null -> LoadingSkeleton(modifier)
-            result.isFailure -> ViewerError(
-                if (result.exceptionOrNull()?.message == "too large") "This file is too large to preview on this phone."
-                else "This file looks damaged, so Folio can't show it.",
-                modifier,
-            )
+            result.isFailure -> ViewerError(whyNotShown(result.exceptionOrNull()), modifier)
             else -> {
                 val book = result.getOrThrow()
                 DisposableEffect(book) { onDispose { book.close() } }
@@ -91,7 +92,7 @@ object SheetViewer : FormatViewer {
                 !doc.editable -> "This file uses an unusual text encoding, so saving could change it."
                 else -> null
             }
-            return Workbook(listOf(file.name), { sheet }, {}, blocked)
+            return Workbook(listOf(file.name), { _, _, _ -> sheet }, {}, blocked)
         }
         val reader = XlsxReader(ZipFile(RandomAccess.file(context, file.uri, "xlsx")))
         val refs = try {
@@ -100,30 +101,44 @@ object SheetViewer : FormatViewer {
             reader.close()
             throw e
         }
-        return Workbook(refs.map { it.name }, { i -> reader.readSheet(refs[i]) }, reader::close, null)
+        return Workbook(refs.map { it.name }, { i, first, stop -> reader.readSheet(refs[i], first, stop) }, reader::close, null)
     }
 }
 
 /** An opened workbook: sheet names plus a loader per sheet (XLSX reads sheets lazily; CSV has one). */
 private class Workbook(
     val names: List<String>,
-    private val load: (Int) -> SheetData,
+    private val load: (index: Int, onFirstRows: (SheetData) -> Unit, stop: () -> Boolean) -> SheetData,
     private val onClose: () -> Unit,
     val editBlockedReason: String?,
 ) {
     private val lock = Any()
-    fun sheet(index: Int): SheetData = synchronized(lock) { load(index) }
-    fun close() = synchronized(lock) { onClose() }
+    @Volatile private var closed = false
+
+    /** [stop] ends the reading early, as when another sheet is chosen. */
+    fun sheet(index: Int, onFirstRows: (SheetData) -> Unit, stop: () -> Boolean): SheetData = synchronized(lock) { load(index, onFirstRows) { closed || stop() } }
+
+    /** Doesn't wait here: a big sheet may still be loading, and this is called on the main thread. */
+    fun close() {
+        closed = true
+        CoroutineScope(Dispatchers.IO).launch { synchronized(lock) { onClose() } }
+    }
 }
 
 @Composable
 private fun WorkbookContent(book: Workbook, state: ViewerState, modifier: Modifier) {
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val loaded = remember(book) { mutableStateMapOf<Int, Result<SheetData>>() }
+    var firstRows by remember(book) { mutableStateOf<SheetData?>(null) }
     LaunchedEffect(book, selected) {
-        if (selected !in loaded) loaded[selected] = runCatching { withContext(Dispatchers.IO) { book.sheet(selected) } }
+        if (selected in loaded) return@LaunchedEffect
+        firstRows = null
+        val read = runCatching { withContext(Dispatchers.IO) { book.sheet(selected, onFirstRows = { firstRows = it }, stop = { !isActive }) } }
+        if (read.exceptionOrNull() is CancellationException) return@LaunchedEffect // another sheet was chosen
+        loaded[selected] = read
     }
     val sheet = loaded[selected]
+    val beginning = firstRows?.takeIf { sheet == null && it.name == book.names[selected] }
 
     // Search: every non-empty cell, row by row; the grid scrolls to the current one.
     var matches by remember(book, selected) { mutableStateOf<List<CellPos>>(emptyList()) }
@@ -154,14 +169,18 @@ private fun WorkbookContent(book: Workbook, state: ViewerState, modifier: Modifi
     }
 
     Column(modifier) {
-        val data = sheet?.getOrNull()
+        val data = beginning ?: sheet?.getOrNull()
         when {
-            sheet == null -> LoadingSkeleton(Modifier.weight(1f))
-            data == null -> ViewerError("This sheet looks damaged, so Folio can't show it.", Modifier.weight(1f))
+            sheet == null && data == null -> LoadingSkeleton(Modifier.weight(1f))
+            data == null -> ViewerError(
+                if (sheet?.exceptionOrNull().let { it is OutOfMemoryError || it?.message == "Part too large" }) "This sheet is too large to preview on this phone."
+                else "This sheet looks damaged, so Folio can't show it.",
+                Modifier.weight(1f),
+            )
             else -> {
-                if (data.truncated) {
+                if (data.truncated || data === beginning) {
                     Text(
-                        "Showing the first %,d rows".format(minOf(data.rows.size, XlsxReader.MAX_ROWS)),
+                        if (data === beginning) "Reading the rest of this sheet" else "Showing the first %,d rows".format(minOf(data.rows.size, XlsxReader.MAX_ROWS)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)

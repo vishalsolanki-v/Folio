@@ -80,18 +80,20 @@ fun PdfToImagesScreen(onBack: () -> Unit) {
     LaunchedEffect(state.message) {
         state.message?.let { snackbar.showSnackbar(it); vm.messageShown() }
     }
+    var shared by rememberSaveable(state.results.map { it.file.path }) { mutableStateOf(false) } // another app has it now
+    val leave = askBeforeLeaving(state.running, state.results.any { !it.saved } && !shared, onBack)
     PdfToImagesContent(
         state = state,
         imageLoader = container.imageLoader,
         snackbar = snackbar,
-        onBack = onBack,
+        onBack = leave,
         onChoose = { pick.launch(arrayOf("application/pdf")) },
         onPassword = vm::unlock,
         onOptions = vm::setOptions,
         onStart = vm::start,
         onCancel = vm::cancel,
         onSave = { if (GallerySaver.canSaveDirectly) vm.save() else folder.launch(null) },
-        onShare = { vm.share(context) },
+        onShare = { shared = true; vm.share(context) },
     )
 }
 

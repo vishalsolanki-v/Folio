@@ -1,5 +1,7 @@
 package com.folio.app.navigation
 
+import androidx.compose.runtime.remember
+import android.os.SystemClock
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -49,6 +51,15 @@ fun FolioNavHost(
     val enterSlide = tween<IntOffset>(140, easing = FastOutSlowInEasing)
     val exitFade = tween<Float>(80, easing = LinearEasing)
     val popSlide = tween<IntOffset>(100, easing = FastOutLinearInEasing)
+    // A fast double tap would open the same thing twice.
+    val last = remember { arrayOf<Any?>(null, 0L) }
+    fun NavHostController.go(route: Any) {
+        val now = SystemClock.elapsedRealtime()
+        if (route == last[0] && now - (last[1] as Long) < 600) return
+        last[0] = route
+        last[1] = now
+        navigate(route)
+    }
     fun back() { if (!navController.popBackStack()) onExit() }
 
     NavHost(
@@ -67,16 +78,16 @@ fun FolioNavHost(
                     if (navController.previousBackStackEntry != null) navController.popBackStack(Welcome, inclusive = true)
                     else navController.navigate(Home) { popUpTo<Welcome> { inclusive = true }; launchSingleTop = true }
                 },
-                onTry = { action -> action.route?.let { navController.navigate(it) } },
+                onTry = { action -> action.route?.let { navController.go(it) } },
             )
         }
         composable<Home> {
             HomeScreen(
-                onOpenFile = { uri -> navController.navigate(Viewer(uri)) },
-                onEditFile = { uri -> navController.navigate(Editor(uri)) },
-                onOpenFolder = { navController.navigate(it) },
-                onOpenSettings = { navController.navigate(Settings) },
-                onOpenTools = { navController.navigate(Tools) },
+                onOpenFile = { uri -> navController.go(Viewer(uri)) },
+                onEditFile = { uri -> navController.go(Editor(uri)) },
+                onOpenFolder = { navController.go(it) },
+                onOpenSettings = { navController.go(Settings) },
+                onOpenTools = { navController.go(Tools) },
             )
         }
         composable<Folder> {
@@ -88,29 +99,29 @@ fun FolioNavHost(
                         launchSingleTop = true
                     }
                 },
-                onOpenFolder = { navController.navigate(it) },
-                onOpenFile = { uri -> navController.navigate(Viewer(uri)) },
+                onOpenFolder = { navController.go(it) },
+                onOpenFile = { uri -> navController.go(Viewer(uri)) },
                 onFolderRemoved = { navController.popBackStack(Home, inclusive = false) },
             )
         }
         composable<Viewer> {
-            ViewerScreen(onBack = ::back, onEdit = { navController.navigate(Editor(it)) }, onOpen = { navController.navigate(it) }, onExamPhoto = { navController.navigate(ExamPhoto(it)) }, onImageTools = { navController.navigate(ImageTools(it)) }, onMakePdf = { navController.navigate(MakePdf(it)) }, onPdfToImages = { navController.navigate(PdfToImages(it)) }, onPdfPages = { navController.navigate(PdfPages(it)) })
+            ViewerScreen(onBack = ::back, onEdit = { navController.go(Editor(it)) }, onOpen = { navController.go(it) }, onExamPhoto = { navController.go(ExamPhoto(it)) }, onImageTools = { navController.go(ImageTools(it)) }, onMakePdf = { navController.go(MakePdf(it)) }, onPdfToImages = { navController.go(PdfToImages(it)) }, onPdfPages = { navController.go(PdfPages(it)) })
         }
-        composable<Tools> { ToolsScreen(onBack = ::back, onScan = { navController.navigate(Scan) }, onExamPhoto = { navController.navigate(ExamPhoto()) }, onImageTools = { navController.navigate(ImageTools()) }, onMakePdf = { navController.navigate(MakePdf()) }, onPdfToImages = { navController.navigate(PdfToImages()) }, onPdfPages = { navController.navigate(PdfPages()) }) }
-        composable<Scan> { ScanScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
-        composable<ExamPhoto> { ExamPhotoScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
+        composable<Tools> { ToolsScreen(onBack = ::back, onScan = { navController.go(Scan) }, onExamPhoto = { navController.go(ExamPhoto()) }, onImageTools = { navController.go(ImageTools()) }, onMakePdf = { navController.go(MakePdf()) }, onPdfToImages = { navController.go(PdfToImages()) }, onPdfPages = { navController.go(PdfPages()) }) }
+        composable<Scan> { ScanScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
+        composable<ExamPhoto> { ExamPhotoScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<ImageTools> { ImageToolsScreen(onBack = ::back) }
-        composable<MakePdf> { ImagesToPdfScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
+        composable<MakePdf> { ImagesToPdfScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<PdfToImages> { PdfToImagesScreen(onBack = ::back) }
-        composable<PdfPages> { PdfPagesScreen(onBack = ::back, onOpenFile = { navController.navigate(Viewer(it)) }) }
+        composable<PdfPages> { PdfPagesScreen(onBack = ::back, onOpenFile = { navController.go(Viewer(it)) }) }
         composable<Editor> {
             EditorScreen(
                 onClose = ::back,
                 onSaved = { navController.previousBackStackEntry?.savedStateHandle?.set(ViewerViewModel.RELOAD_KEY, System.currentTimeMillis()) },
             )
         }
-        composable<SharedFiles> { entry -> SharedFilesScreen(entry.toRoute(), onBack = ::back, onOpen = { navController.navigate(it) }) }
-        composable<Settings> { SettingsScreen(onBack = ::back, onOpenLicenses = { navController.navigate(Licenses) }, onOpenWelcome = { navController.navigate(Welcome) }) }
+        composable<SharedFiles> { entry -> SharedFilesScreen(entry.toRoute(), onBack = ::back, onOpen = { navController.go(it) }) }
+        composable<Settings> { SettingsScreen(onBack = ::back, onOpenLicenses = { navController.go(Licenses) }, onOpenWelcome = { navController.go(Welcome) }) }
         composable<Licenses> { LicensesScreen(onBack = ::back) }
     }
 }

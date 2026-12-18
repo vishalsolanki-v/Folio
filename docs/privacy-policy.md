@@ -1,6 +1,6 @@
 # Folio privacy policy
 
-_Last updated: 16 December 2026_
+_Last updated: 17 December 2026_
 
 Folio is a file viewer and editor that works entirely on your phone.
 
@@ -21,7 +21,7 @@ after the sending app takes them away, Folio can keep a private copy inside its 
 unless you change it; you can turn this off in Settings).
 
 **What Folio remembers, only on your phone:** your recent and pinned files, the folders you added, your settings, the
-page you stopped at in a PDF or presentation, your PDF bookmarks and the names you gave them, and unsaved edits.
+page you stopped at in a PDF or presentation, text you shared to Folio (for a day), your PDF bookmarks and the names you gave them, and unsaved edits.
 
 **Widgets show what you add.** If you put the Continue reading widget on your home screen, it shows the name of your last
 PDF or presentation and its page, to anyone who can see that screen. Settings can hide the name. Clearing Recents empties it.

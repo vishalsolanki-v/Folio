@@ -98,11 +98,13 @@ fun PdfPagesScreen(onBack: () -> Unit, onOpenFile: (String) -> Unit) {
         vm.messageShown()
         if (answer == SnackbarResult.ActionPerformed && uri != null) onOpenFile(uri)
     }
+    var shared by rememberSaveable(state.results.map { it.file.path }) { mutableStateOf(false) } // another app has it now
+    val leave = askBeforeLeaving(state.running, state.unsaved.isNotEmpty() && !shared, onBack)
     PdfPagesContent(
         state = state,
         snackbar = snackbar,
         thumbnail = vm::thumbnail,
-        onBack = onBack,
+        onBack = leave,
         onChoose = { pick.launch(arrayOf(PdfPagesViewModel.MIME)) },
         onPassword = vm::unlock,
         onOptions = vm::setOptions,
@@ -116,7 +118,7 @@ fun PdfPagesScreen(onBack: () -> Unit, onOpenFile: (String) -> Unit) {
                 else -> folder.launch(null)
             }
         },
-        onShare = { vm.share(context) },
+        onShare = { shared = true; vm.share(context) },
     )
 }
 
@@ -268,6 +270,12 @@ private fun ActionBar(state: PdfPagesState, onStart: () -> Unit, onCancel: () ->
             state.running -> LinearProgressIndicator(progress = { ready.toFloat() / count }, modifier = Modifier.fillMaxWidth())
             else -> HorizontalDivider(thickness = Spacing.hairline, color = MaterialTheme.colorScheme.outlineVariant)
         }
+        // Here as well as at the top of the list, which may be far away by now.
+        if (state.unchecked && ready > 0) Text(
+            "Folio couldn't check this PDF fully. Pictures from the other pages may still be inside.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = Spacing.screen).padding(top = Spacing.sm),
+        )
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Spacing.screen, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,

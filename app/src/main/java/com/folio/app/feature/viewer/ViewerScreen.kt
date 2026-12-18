@@ -1,5 +1,16 @@
 package com.folio.app.feature.viewer
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import android.app.Activity
 import android.print.PrintManager
 import android.view.accessibility.AccessibilityManager
@@ -92,6 +103,19 @@ fun ViewerScreen(onBack: () -> Unit, onEdit: (String) -> Unit, onOpen: (Viewer) 
     }
 }
 
+/** Some phones draw Android's three buttons with nothing behind them, and white ones vanish on a white page. */
+@Composable
+private fun BoxScope.NavigationButtonsBackdrop() {
+    val bars = WindowInsets.navigationBars.asPaddingValues()
+    val direction = LocalLayoutDirection.current
+    val colour = MaterialTheme.colorScheme.background.copy(alpha = 0.92f)
+    // Below, or at one side when the phone is turned. Thin bars belong to gestures and have no buttons.
+    for ((size, side) in listOf(bars.calculateBottomPadding() to Alignment.BottomCenter, bars.calculateStartPadding(direction) to Alignment.CenterStart, bars.calculateEndPadding(direction) to Alignment.CenterEnd)) {
+        if (size < 40.dp) continue
+        Box((if (side == Alignment.BottomCenter) Modifier.fillMaxWidth().height(size) else Modifier.fillMaxHeight().width(size)).align(side).background(colour))
+    }
+}
+
 @Composable
 private fun ReadyViewer(
     vm: ViewerViewModel,
@@ -177,6 +201,7 @@ private fun ReadyViewer(
                         onNext = { if (state.matchCount > 0) state.matchIndex = (state.matchIndex + 1) % state.matchCount },
                         onClose = ::closeFind,
                         modifier = Modifier.statusBarsPadding(),
+                        searching = state.searching,
                     )
                 } else {
                     FolioTopBar(file.name, onBack = onBack, onTitleClick = { sheet = ViewerSheet.Info }) {
@@ -197,6 +222,7 @@ private fun ReadyViewer(
                 key(reload) {
                     viewer.Content(file, state, onTap = { state.immersive = !state.immersive }, modifier = Modifier.fillMaxSize())
                 }
+                if (!state.immersive) NavigationButtonsBackdrop()
                 ViewerPills(
                     state,
                     canEdit = viewer.canEdit(file) && state.editBlockedReason == null,

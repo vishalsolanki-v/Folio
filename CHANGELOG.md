@@ -69,6 +69,28 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - **Files you open and close straight away are always listed in Recents.**
 - **A PDF you leave while it is still opening no longer stays in memory.**
 - **Buttons on the "This file looks damaged" screen** no longer squeeze each other.
+- **A photo that didn't finish downloading no longer closes Folio.** It shows the part that is there and says the rest
+  is missing.
+- **Zoomed into a PDF, you can reach the very top and bottom,** and search takes you to the word instead of past it. A
+  phrase that goes on in the next line is found too.
+- **Huge files no longer freeze Folio:** data files with everything in one line, very long Markdown, and ZIP files that
+  unpack to gigabytes. Large spreadsheets show their first rows at once and load the rest behind them.
+- **Hindi and other text is no longer garbled by one bad character.** When Folio can't tell how an old file was saved,
+  it says so.
+- **The editor** no longer asks to discard changes you have just saved, offers an outdated draft after saving, or closes
+  after a later save. If a save stops halfway it tells you, so you can save a copy.
+- **Web links in Markdown ask first,** and show the address they really go to.
+- **Sharing the same file twice to Folio,** or a ZIP with two files of one name, no longer crashes it. A very large Word
+  file or web page gets a message instead of closing the app.
+- **Video** plays on when you turn the phone, and keeps the screen on while it plays but not after it has ended.
+  Recordings saved as `.m4a` open as sound.
+- **Recents never mixes up two different files** that share a name and size.
+- **Xiaomi phones:** text on the selected button is readable in dark mode, and Android's own buttons stay visible over
+  white pages.
+- **Long Markdown files** open at once and scroll smoothly.
+- **Screen readers** say which setting is on and which choice is selected, and can crop a form photo.
+- **Small things:** a turned phone keeps your selection, buttons can be scrolled to when the screen is low, a double tap
+  opens a file once, a folder's list is up to date when you return to it, and removing a folder asks first.
 
 ### Changed
 
@@ -79,10 +101,14 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - **Markdown:** headings and paragraphs are spaced evenly.
 - **"Clear recents and copies"** also forgets the pages you stopped at and empties the widget. Bookmarks and added
   folders stay.
+- **Text shared to Folio** is deleted after a day, or at once with "Clear recents and copies". It used to stay.
+- **Leaving a tool with unsaved results asks first.**
 - **The privacy policy** now lists everything Folio remembers on your phone, and what clearing removes.
 
 ### Good to know
 
+- Some phones, such as Xiaomi's, first ask whether Folio may add things to the home screen. If that is refused, Folio
+  tells you how to add a widget by hand.
 - The scanner may not find white paper on a white table. Set the corners yourself, or put something darker under the
   page.
 - A new PDF made from some pages has no chapters or attachments, and some links inside it no longer work.
@@ -102,7 +128,7 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 - `tools/finish_release.py` checks a signed APK and fills in the README. [`SUMMARY.md`](https://github.com/vishalsolanki-v/Folio/blob/main/SUMMARY.md)
   lists every commit of this release.
 - Pages are removed by PDFium. `PdfLeftovers` then cuts what they left behind and has PDFium save once more.
-- Tests: 204 unit tests and 121 on a phone, including the scanner, widgets, page removal, crop maths, saving after
+- Tests: 225 unit tests and 128 on a phone, including the scanner, widgets, page removal, crop maths, saving after
   leaving a screen, and Android closing the app behind the camera or the save dialog.
 
 ## 1.0.1 (25 November 2026)

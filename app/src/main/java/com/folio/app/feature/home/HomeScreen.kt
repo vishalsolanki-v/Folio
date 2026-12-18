@@ -122,7 +122,13 @@ fun HomeScreen(
     var fileToRename by remember { mutableStateOf<RecentFile?>(null) }
     var renameError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(state.filter, state.query, state.sort) { selected = emptySet() }
+    // Another list, another selection. Not on the first run, which is also what follows a rotation.
+    var listed by remember { mutableStateOf<Any?>(null) }
+    val list = Triple(state.filter, state.query, state.sort)
+    LaunchedEffect(list) {
+        if (listed != null && listed != list) selected = emptySet()
+        listed = list
+    }
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -360,7 +366,7 @@ fun HomeScreen(
 
     if (showRemoveConfirm) ConfirmDialog(
         title = "Remove from recents?",
-        text = "${selected.size} ${if (selected.size == 1) "file" else "files"} will be removed from Folio's recent list. The original files stay where they are.",
+        text = "${selected.size} ${if (selected.size == 1) "file" else "files"} will be removed from Folio's recent list, with Folio's private copies of files that came from other apps. Original files stay where they are.",
         confirmLabel = "Remove",
         onConfirm = { vm.bulkRemove(selected); showRemoveConfirm = false; exitSelection() },
         dismissLabel = "Cancel",

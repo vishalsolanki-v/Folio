@@ -1,6 +1,6 @@
 # Folio: summary and plan
 
-_Started on 15 December 2026, last updated on 16 December 2026. Everything here is on the branch `feat/offline-tools` and
+_Started on 15 December 2026, last updated on 17 December 2026. Everything here is on the branch `feat/offline-tools` and
 will be version 1.1.0. It is not released yet._
 
 Folio is a free Android app that opens almost any file, offline, with no ads, no account and no permissions. This
@@ -51,9 +51,9 @@ The reasons behind each technical choice are in [docs/decisions.md](docs/decisio
 
 ## What is done
 
-Version 1.1.0 is ready to be merged and signed. At the last check, 204 unit tests passed, and so did 121 tests on a real
-phone (a OnePlus). An update from 1.0.1 was rehearsed there too: Recents, pins, private copies, the theme and an unsaved
-edit all survived.
+Version 1.1.0 is nearly ready. At the last check, 225 unit tests passed, and so did 128 tests on a real phone with
+Android 10 (a Xiaomi). Four independent code reviews found nothing that blocks the release. An update from 1.0.1 was
+rehearsed on a OnePlus with Android 15: Recents, pins, private copies, the theme and an unsaved edit all survived.
 
 **Tools** (Home → Tools, or the More menu of an open file)
 
@@ -109,7 +109,8 @@ their unit tests, so they could go out as a release with fixes only.
 | `6aaadc8` | Widgets as small as an icon, with chosen tools | New | |
 | `8ff6391` | Scan a document | New tool | |
 | `15b8d59` | Buttons on error screens no longer squeeze each other | Fix | yes, except its changelog line |
-| the next one | Version 1.1.0: release notes, screenshots, this summary, release helper | Release | |
+| `2af941d` | Version 1.1.0: release notes, screenshots, this summary, release helper | Release | |
+| latest | Fixes from the full review and the tests on Android 10 | Fix | |
 
 Where to look for what:
 
@@ -125,6 +126,11 @@ Where to look for what:
 - [x] Version number, release notes, README text and screenshots, privacy policy.
 - [x] Rehearse the update from 1.0.1, with both versions signed by the same test key.
 - [ ] Scan real paper. The scanner has only seen generated photos: the right page in 543 of 553.
+- [x] Review everything once more and test on an older, slower phone (Android 10). About 30 problems were found and fixed,
+      most of them in 1.0.1 too; the changelog lists them.
+- [x] Use every tool by hand on that phone, with light theme, widgets and the real camera, and measure its speed: Folio
+      starts in about 0.8 seconds and scrolls smoothly.
+- [ ] Listen to it with TalkBack. What it says was checked, but not with the screen reader on.
 - [ ] Test on Android 8 or 9. Saving pictures works differently there and has not been tried.
 - [ ] Bring down PDF memory use: about 360 MB after very fast scrolling, against our own target of 250 MB.
 - [ ] Merge to `main`, then sign with the release key, which is kept on another computer.

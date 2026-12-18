@@ -55,6 +55,7 @@ import com.folio.app.core.model.OpenedFile
 import com.folio.app.core.viewer.FormatViewer
 import com.folio.app.core.viewer.SimplifiedNote
 import com.folio.app.core.viewer.ViewerError
+import com.folio.app.core.viewer.whyNotShown
 import com.folio.app.core.viewer.ViewerState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -90,11 +91,7 @@ object SlidesViewer : FormatViewer {
         val result = opened
         when {
             result == null -> LoadingSkeleton(modifier)
-            result.isFailure -> ViewerError(
-                if (result.exceptionOrNull() is OutOfMemoryError) "This file is too large to preview on this phone."
-                else "This file looks damaged, so Folio can't show it.",
-                modifier,
-            )
+            result.isFailure -> ViewerError(whyNotShown(result.exceptionOrNull()), modifier)
             else -> {
                 val (reader, deck) = result.getOrThrow()
                 DisposableEffect(reader) { onDispose { reader.close() } }

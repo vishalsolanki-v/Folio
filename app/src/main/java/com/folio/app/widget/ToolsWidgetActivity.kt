@@ -66,6 +66,7 @@ class ToolsWidgetActivity : ComponentActivity() {
         setResult(Activity.RESULT_CANCELED, result) // going back while adding adds nothing
         setContent {
             FolioRoot {
+                val offer = rememberWidgetOffer(container.homeScreen, onSettled = ::finish)
                 var done by remember { mutableStateOf(false) } // a double tap would offer two widgets
                 var chosen by rememberSaveable { mutableStateOf<List<String>?>(null) }
                 LaunchedEffect(Unit) { if (chosen == null) chosen = container.homeScreen.toolsOn(id).map { it.name } }
@@ -79,8 +80,7 @@ class ToolsWidgetActivity : ComponentActivity() {
                         done = true
                         container.scope.launch {
                             container.homeScreen.setTools(id, tools)
-                            if (isNew) container.homeScreen.offer(ToolsWidget::class.java)
-                            runOnUiThread { setResult(Activity.RESULT_OK, result); finish() }
+                            runOnUiThread { if (isNew) offer(ToolsWidget::class.java) else { setResult(Activity.RESULT_OK, result); finish() } }
                         }
                     },
                 )

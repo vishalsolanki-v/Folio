@@ -28,7 +28,7 @@ import java.security.MessageDigest
 
 /** The page size in PDF points (1/72 inch), after the page's own rotation. */
 data class PageSize(val width: Int, val height: Int) {
-    val aspect: Float get() = width.toFloat() / height.coerceAtLeast(1)
+    val aspect: Float get() = width.coerceAtLeast(1).toFloat() / height.coerceAtLeast(1)
     fun aspect(crop: PageCrop): Float = aspect * crop.width / crop.height
 }
 
@@ -203,15 +203,17 @@ class PdfDocumentHandle private constructor(
         val matches = mutableListOf<PdfMatch>()
         for (index in pages.indices) {
             yield()
-            doc.openPage(index)!!.use { page ->
+            if (closed) break
+            // A damaged page has no text to find; the others still do.
+            runCatching { doc.openPage(index)?.use { page ->
                 page.openTextPage().use { text ->
                     val count = text.textPageCountChars()
                     if (count <= 0) return@use
-                    val content = text.textPageGetText(0, count) ?: return@use
+                    val content = SearchText(text.textPageGetText(0, count) ?: return@use)
                     val size = pages[index]
-                    var from = content.indexOf(query, ignoreCase = true)
+                    var from = content.find(query, 0)
                     while (from >= 0) {
-                        val rects = (0 until text.textPageCountRects(from, query.length)).mapNotNull { r ->
+                        val rects = (0 until text.textPageCountRects(content.start(from), content.length(from, query))).mapNotNull { r ->
                             text.textPageGetRect(r)?.let { pageRect ->
                                 // Device mapping handles page rotation and crop-box offsets for us.
                                 val device = page.mapRectToDevice(0, 0, size.width * 10, size.height * 10, 0, pageRect)
@@ -222,10 +224,10 @@ class PdfDocumentHandle private constructor(
                             }
                         }
                         matches += PdfMatch(index, rects)
-                        from = content.indexOf(query, from + query.length, ignoreCase = true)
+                        from = content.find(query, from + 1)
                     }
                 }
-            }
+            } }
         }
         matches
     }

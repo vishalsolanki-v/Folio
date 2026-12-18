@@ -1,5 +1,6 @@
 package com.folio.app.core.viewer
 
+import android.webkit.RenderProcessGoneDetail
 import android.content.Context
 import android.os.Build
 import android.view.GestureDetector
@@ -50,7 +51,11 @@ object SafeWeb {
 
     fun load(webView: WebView, html: String) = webView.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
 
-    open class SafeClient : WebViewClient() {
+    /** @param onGone Android stopped the page's own process, usually for lack of memory; the WebView can't be used any more. */
+    open class SafeClient(private val onGone: () -> Unit = {}) : WebViewClient() {
+        // Answering true keeps Folio itself alive.
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { onGone(); return true }
+
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
@@ -66,6 +71,8 @@ object SafeWeb {
 fun SafeWebView(html: String, background: Color, state: ViewerState, onTap: () -> Unit, modifier: Modifier = Modifier) {
     val tap by rememberUpdatedState(onTap)
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var gone by remember(html) { mutableStateOf(false) }
+    if (gone) return ViewerError("This file is too large to preview on this phone.", modifier)
     // The match the WebView last reported, so find-bar arrows can be turned into findNext(forward) steps.
     var shown by remember { mutableIntStateOf(0) }
 
@@ -73,7 +80,7 @@ fun SafeWebView(html: String, background: Color, state: ViewerState, onTap: () -
         // A WebView paints its background over the whole window on some phones (seen on Android 15), hiding the top bar.
         modifier = modifier.clipToBounds(),
         factory = { context ->
-            SafeWeb.newWebView(context).apply {
+            SafeWeb.newWebView(context, SafeWeb.SafeClient { webView = null; gone = true }).apply {
                 val taps = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
                     override fun onSingleTapConfirmed(e: MotionEvent): Boolean { tap(); return true }
                 })

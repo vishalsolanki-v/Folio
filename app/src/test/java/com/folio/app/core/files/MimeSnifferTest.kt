@@ -32,6 +32,7 @@ class MimeSnifferTest {
         assertEquals("image/heic", detect(ftyp("mif1"), "x"))
         assertEquals("image/avif", detect(ftyp("avif"), "x"))
         assertEquals("video/mp4", detect(ftyp("isom"), "x"))
+        assertEquals("audio/mp4", detect(ftyp("isom"), "recording.m4a"))
         assertEquals("audio/mp4", detect(ftyp("M4A "), "x"))
         assertEquals("video/quicktime", detect(ftyp("qt  "), "x"))
         assertEquals("video/3gpp", detect(ftyp("3gp5"), "x"))
@@ -80,6 +81,15 @@ class MimeSnifferTest {
         assertEquals("application/vnd.android.package-archive", detect(zip("AndroidManifest.xml" to "x", "classes.dex" to "x"), "c"))
         assertEquals("application/vnd.oasis.opendocument.text", detect(zip("mimetype" to "application/vnd.oasis.opendocument.text", "content.xml" to "x"), "d"))
         assertEquals("application/zip", detect(zip("docs/readme.txt" to "hi"), "archive.zip"))
+    }
+
+    /** Some programs write the sheet itself before the part that says what the file is. */
+    @Test fun aHugeSheetBeforeTheWorkbookIsStillASpreadsheet() {
+        val huge = "0".repeat(20_000_000)
+        val xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        assertEquals(xlsx, detect(zip("docProps/app.xml" to "x", "xl/worksheets/sheet1.xml" to huge, "xl/workbook.xml" to "x"), "no-extension"))
+        assertEquals(xlsx, detect(zip("data/a.bin" to huge, "xl/workbook.xml" to "x"), "book.xlsx"))
+        assertEquals("application/zip", detect(zip("data/a.bin" to huge, "b.txt" to "x"), "bomb.zip"))
     }
 
     @Test fun docxRenamedToZipIsStillDocx() {

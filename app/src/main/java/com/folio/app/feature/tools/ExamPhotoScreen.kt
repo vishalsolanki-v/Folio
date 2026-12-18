@@ -1,5 +1,7 @@
 package com.folio.app.feature.tools
 
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -180,7 +182,11 @@ private fun CropPreview(state: ExamPhotoState, onMove: (Float, Float, Float) -> 
                         .pointerInput(Unit) {
                             detectTransformGestures { _, pan, zoom, _ -> move(pan.x / size.width, pan.y / size.height, zoom) }
                         }
-                        .semantics { contentDescription = "Crop preview. Drag to move, pinch to zoom." },
+                        .semantics {
+                            contentDescription = "Crop preview. Drag to move, pinch to zoom."
+                            customActions = listOf("Show more of the left" to Triple(0.1f, 0f, 1f), "Show more of the right" to Triple(-0.1f, 0f, 1f), "Show more of the top" to Triple(0f, 0.1f, 1f), "Show more of the bottom" to Triple(0f, -0.1f, 1f), "Zoom in" to Triple(0f, 0f, 1.2f), "Zoom out" to Triple(0f, 0f, 1 / 1.2f))
+                                .map { (label, by) -> CustomAccessibilityAction(label) { move(by.first, by.second, by.third); true } }
+                        },
                 ) {
                     drawImage(
                         image,

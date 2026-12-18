@@ -1,5 +1,16 @@
 package com.folio.app.formats.text
 
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
+import com.mikepenz.markdown.compose.LazyMarkdownSuccess
+import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import com.folio.app.core.designsystem.components.ConfirmDialog
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.LocalUriHandler
 import android.content.Context
 import android.print.PrintDocumentAdapter
 import androidx.compose.foundation.background
@@ -8,11 +19,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,8 +115,35 @@ internal fun editBlockedReason(text: LoadedText): String? = when {
 internal fun MarkdownBody(text: String, paper: PaperColors, modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     val heading = { size: Int, line: Int -> type.titleLarge.copy(fontFamily = InterDisplay, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = line.sp) }
+    // A link's text can claim to go somewhere else, and Folio promises that nothing leaves it unasked.
+    val browser = LocalUriHandler.current
+    var asked by remember { mutableStateOf<String?>(null) }
+    val asking = remember {
+        object : UriHandler {
+            override fun openUri(uri: String) { if (uri.substringBefore(':').lowercase() in OUTSIDE_LINKS) asked = uri }
+        }
+    }
+    asked?.let { link ->
+        ConfirmDialog(
+            title = if (link.startsWith("mailto:", ignoreCase = true)) "Open your email app?" else "Open in your browser?",
+            text = link.take(300),
+            confirmLabel = "Open",
+            onConfirm = { asked = null; runCatching { browser.openUri(link) } },
+            dismissLabel = "Cancel",
+            onDismiss = { asked = null },
+        )
+    }
+    // Even reading the marks of a book-length file takes long on a slow phone.
+    val beginning = remember(text) { if (text.length <= PREVIEW_LENGTH) text else text.take(PREVIEW_LENGTH).let { it.take(it.lastIndexOf("\n\n").takeIf { cut -> cut > 0 } ?: it.length) } }
+    CompositionLocalProvider(LocalUriHandler provides asking) {
+    Column(modifier) {
+    if (beginning.length < text.length) Text(
+        "Preview shows the beginning of this long file. Source shows all of it.",
+        style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+    )
     Markdown(
-        content = text,
+        content = beginning,
         colors = markdownColor(text = paper.ink, codeBackground = paper.ink.copy(alpha = 0.06f), dividerColor = paper.ink.copy(alpha = 0.12f)),
         typography = markdownTypography(
             h1 = heading(28, 36), h2 = heading(24, 32), h3 = heading(20, 28),
@@ -128,14 +163,21 @@ internal fun MarkdownBody(text: String, paper: PaperColors, modifier: Modifier =
             setextHeading2 = { HeadingSpace(it, 10.dp) { CurrentComponentsBridge.setextHeading2(it) } },
             checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) }, // what the Material 3 default uses
         ),
-        modifier = modifier
-            .widthIn(max = Spacing.contentMaxWidth)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = Spacing.lg, vertical = Spacing.sm)
-            .navigationBarsPadding(),
+        // Draws only what is on screen; all at once, a long file scrolls at half speed on a slow phone.
+        success = { parsed, components, inner ->
+            LazyMarkdownSuccess(
+                parsed, components, inner,
+                contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.sm + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+            )
+        },
+        modifier = Modifier.align(Alignment.CenterHorizontally).widthIn(max = Spacing.contentMaxWidth).fillMaxSize(),
     )
+    }
+    }
 }
+
+private const val PREVIEW_LENGTH = 300_000
+private val OUTSIDE_LINKS = setOf("http", "https", "mailto")
 
 /** Sets a heading apart from the text above it; the first line of a file needs no gap. */
 @Composable

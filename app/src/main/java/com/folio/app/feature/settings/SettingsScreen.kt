@@ -1,5 +1,8 @@
 package com.folio.app.feature.settings
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.toggleable
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.text.format.Formatter
@@ -48,6 +51,7 @@ import com.folio.app.R
 import com.folio.app.Support
 import com.folio.app.widget.ContinueWidget
 import com.folio.app.widget.HomeAction
+import com.folio.app.widget.rememberWidgetOffer
 import com.folio.app.widget.ToolsWidgetActivity
 import com.folio.app.appContainer
 import com.folio.app.core.files.LocalCopies
@@ -65,7 +69,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpenLicenses: () -> Unit, onOpenWelcome: () -> Unit) {
     val container = appContainer()
-    val vm: SettingsViewModel = viewModel { SettingsViewModel(container.settings, container.library, container.localCopies, container.reading) }
+    val vm: SettingsViewModel = viewModel { SettingsViewModel(container.settings, container.library, container.localCopies, container.reading, container.context.cacheDir) }
     val settings by vm.settings.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { FolioTopBar("Settings", onBack = onBack) }) { padding ->
@@ -110,15 +114,16 @@ private fun SettingsBody(s: Settings, vm: SettingsViewModel, onOpenLicenses: () 
         onValueChangeFinished = { vm.setEditorFontSp(font.roundToInt()) },
         valueRange = range.first.toFloat()..range.last.toFloat(),
         steps = range.last - range.first - 1,
-        modifier = Modifier.padding(horizontal = Spacing.screen),
+        modifier = Modifier.padding(horizontal = Spacing.screen).semantics { contentDescription = "Font size" },
     )
     SwitchRow("Word wrap", null, s.wordWrap, vm::setWordWrap)
     SwitchRow("Line numbers", null, s.lineNumbers, vm::setLineNumbers)
 
     Group("Home screen")
     val homeScreen = appContainer().homeScreen
+    val offerWidget = rememberWidgetOffer(homeScreen)
     if (remember { homeScreen.canOffer }) {
-        ClickRow("Add the Continue reading widget", onClick = { homeScreen.offer(ContinueWidget::class.java) })
+        ClickRow("Add the Continue reading widget", onClick = { offerWidget(ContinueWidget::class.java) })
         ClickRow("Add the Quick tools widget", onClick = { context.startActivity(ToolsWidgetActivity.intent(context)) })
     }
     // Read again on coming back, when one may have been added, changed or removed.
@@ -224,7 +229,7 @@ private fun Label(text: String) {
 private fun SwitchRow(title: String, supporting: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .clickable(role = Role.Switch) { onChange(!checked) }
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = Spacing.screen, vertical = Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.lg),

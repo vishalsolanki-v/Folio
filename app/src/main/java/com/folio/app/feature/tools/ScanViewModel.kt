@@ -283,7 +283,8 @@ class ScanViewModel(private val container: AppContainer, private val handle: Sav
         _state.update { it.copy(saving = true) }
         val result = saveResult(container, target) {
             // Android may have closed Folio behind the save dialog: then the PDF is made again first.
-            if (_state.value.result == null) {
+            // Or cleared the cache on a full phone.
+            if (_state.value.result?.exists() != true) {
                 start()
                 work?.join()
             }

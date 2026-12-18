@@ -1,5 +1,8 @@
 package com.folio.app.formats.text
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.foundation.background
 import android.content.Context
 import android.print.PrintDocumentAdapter
 import androidx.compose.foundation.layout.Box
@@ -75,6 +78,7 @@ internal fun TextContent(file: OpenedFile, state: ViewerState, onTap: () -> Unit
         state.editBlockedReason = when {
             file.sizeBytes > TextViewer.EDIT_LIMIT_BYTES || text.truncated -> "This file is too big to edit (over 5 MB)."
             text.doc?.editable == false -> "This file uses an unusual text encoding, so saving could change it."
+            withContext(Dispatchers.Default) { LongLines.tooLongToEdit(text.text) } -> "This file has lines that are too long to edit on a phone."
             else -> null
         }
         state.infoExtras = mapOf("Lines" to "%,d".format(text.text.count { it == '\n' } + 1))
@@ -88,10 +92,16 @@ internal fun TextContent(file: OpenedFile, state: ViewerState, onTap: () -> Unit
         else -> {
             val text = result.getOrThrow()
             val pretty = state.toggles[TextViewer.PRETTY] == true
-            val shown = remember(text, pretty) { if (pretty) Pretty.format(text.text, file.extension, file.mime) ?: text.text else text.text }
-            Box(modifier) {
+            // Off the main thread: laying out a few MB of JSON takes seconds on a slow phone.
+            val shown by produceState<String?>(null, text, pretty) {
+                value = withContext(Dispatchers.Default) { LongLines.broken((if (pretty) Pretty.format(text.text, file.extension, file.mime) else null) ?: text.text) }
+            }
+            val readable = shown ?: return LoadingSkeleton(modifier)
+            Column(modifier) {
+                if (text.guessed) GuessedNote()
+                Box(Modifier.weight(1f)) {
                 SoraText(
-                    text = shown,
+                    text = readable,
                     scope = TextMate.scopeFor(file.extension.ifEmpty { if (file.family == FileFamily.MARKDOWN) "md" else "" }),
                     readOnly = true,
                     look = soraLook(state.paper, s),
@@ -104,8 +114,20 @@ internal fun TextContent(file: OpenedFile, state: ViewerState, onTap: () -> Unit
                     TruncatedBanner(limit, Modifier.align(Alignment.BottomCenter)) { limit += TextLoader.WINDOW_BYTES }
                 }
             }
+            }
         }
     }
+}
+
+/** Better said than left for people to wonder about. */
+@Composable
+internal fun GuessedNote() {
+    Text(
+        "Folio can't tell how this text was saved, so some letters may look wrong.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+    )
 }
 
 @Composable

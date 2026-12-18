@@ -1,5 +1,7 @@
 package com.folio.app.feature.settings
 
+import com.folio.app.core.files.CacheCleaner
+import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.folio.app.core.data.Library
@@ -22,6 +24,7 @@ class SettingsViewModel(
     private val library: Library,
     private val copies: LocalCopies,
     private val reading: Reading,
+    private val cacheDir: File,
 ) : ViewModel() {
     val settings: StateFlow<Settings?> = repo.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -35,6 +38,7 @@ class SettingsViewModel(
     fun clearRecents() = viewModelScope.launch {
         library.clearRecents()
         reading.forgetPlaces()
+        withContext(Dispatchers.IO) { CacheCleaner.forget(cacheDir) }
         measureCopies()
     }
 

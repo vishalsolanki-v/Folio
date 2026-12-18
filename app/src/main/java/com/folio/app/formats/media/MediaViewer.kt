@@ -64,6 +64,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.folio.app.R
+import com.folio.app.core.files.Sharing
 import com.folio.app.core.designsystem.CodeTextStyle
 import com.folio.app.core.designsystem.Spacing
 import com.folio.app.core.model.FileFamily
@@ -90,6 +91,7 @@ object MediaViewer : FormatViewer {
         var position by rememberSaveable(file.uri) { mutableLongStateOf(0L) }
         var playWhenReady by rememberSaveable(file.uri) { mutableStateOf(video) }
         var failed by remember(file.uri) { mutableStateOf(false) }
+        var ended by remember(file.uri) { mutableStateOf(false) }
 
         val player = remember(file.uri) {
             // Decoder fallback: if a phone's hardware decoder fails (seen on the emulator's H.264 decoder), retry in software.
@@ -118,6 +120,7 @@ object MediaViewer : FormatViewer {
                 }
                 override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playWhenReady = ready }
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    ended = playbackState == Player.STATE_ENDED
                     // A finished song goes back to the start, paused, so one tap plays it again (video has its own replay button).
                     if (!video && playbackState == Player.STATE_ENDED) {
                         player.pause()
@@ -132,7 +135,8 @@ object MediaViewer : FormatViewer {
                 player.release()
             }
         }
-        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
+        // Not when the phone is only being turned: the new screen goes on where this one was.
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (Sharing.findActivity(context)?.isChangingConfigurations != true) player.pause() }
         LaunchedEffect(player) {
             while (true) {
                 position = player.currentPosition
@@ -143,7 +147,7 @@ object MediaViewer : FormatViewer {
 
         when {
             failed -> ViewerError("Folio can't play this file.", modifier)
-            video -> VideoPlayer(player, state, modifier)
+            video -> VideoPlayer(player, playWhenReady && !ended, state, modifier)
             else -> AudioCard(file, player, position, playWhenReady, modifier)
         }
     }
@@ -152,7 +156,7 @@ object MediaViewer : FormatViewer {
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun VideoPlayer(player: ExoPlayer, state: ViewerState, modifier: Modifier) {
+private fun VideoPlayer(player: ExoPlayer, playing: Boolean, state: ViewerState, modifier: Modifier) {
     // The player's controls stay above the navigation buttons. The space is kept even while the bars are hidden,
     // so the picture doesn't jump when the controls (and bars) come and go.
     AndroidView(
@@ -166,6 +170,7 @@ private fun VideoPlayer(player: ExoPlayer, state: ViewerState, modifier: Modifie
                 setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v -> state.immersive = v != View.VISIBLE })
             }
         },
+        update = { it.keepScreenOn = playing }, // nobody touches the screen during a film
         onRelease = { it.player = null },
     )
 }

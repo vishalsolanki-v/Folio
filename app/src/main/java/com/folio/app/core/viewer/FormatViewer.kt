@@ -22,6 +22,8 @@ class ViewerState(paper: Paper = Paper.Auto) {
     var query by mutableStateOf("")
     /** Set by the viewer. */
     var matchCount by mutableIntStateOf(0)
+    /** The viewer is still looking, so [matchCount] isn't known yet. */
+    var searching by mutableStateOf(false)
     /** 0-based; the find bar's arrows change it, the viewer scrolls to it. */
     var matchIndex by mutableIntStateOf(0)
     var paper by mutableStateOf(paper)

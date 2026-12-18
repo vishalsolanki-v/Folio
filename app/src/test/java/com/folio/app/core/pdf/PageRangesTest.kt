@@ -26,4 +26,6 @@ class PageRangesTest {
         assertEquals("", PageRanges.format(emptyList()))
         assertEquals(listOf(0, 2, 3, 9), PageRanges.parse(PageRanges.format(listOf(9, 3, 2, 0)), 10))
     }
+
+    @Test fun readsDigitsOfOtherScripts() = assertEquals(listOf(0, 1, 2, 6), PageRanges.parse("१-३، ٧", 10))
 }

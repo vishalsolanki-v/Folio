@@ -239,9 +239,11 @@ class PdfPagesViewModel(private val container: AppContainer, private val handle:
         val s = _state.value
         val source = pdf ?: return null
         val uri = Uri.parse(s.uri ?: return null)
-        val needed = KEEP_FREE_BYTES + 3 * withContext(Dispatchers.IO) { nameAndSize(context, uri).second }.coerceAtLeast(0)
+        val size = withContext(Dispatchers.IO) { nameAndSize(context, uri).second }.coerceAtLeast(0)
         for (index in s.results.size until s.parts.size) {
             val part = try {
+                // Up to three copies of the pages while it works. A guess: running out on the way is noticed too.
+                val needed = KEEP_FREE_BYTES + 3 * size * s.parts[index].size / s.pageCount.coerceAtLeast(1)
                 if (context.cacheDir.usableSpace < needed) return NO_SPACE
                 val file = File(folder.dir, outputName(s, index))
                 withContext(Dispatchers.IO) { file.parentFile!!.mkdirs() }

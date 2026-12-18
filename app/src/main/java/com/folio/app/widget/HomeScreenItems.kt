@@ -108,6 +108,9 @@ class HomeScreenItems(
     /** Whether the home screen app lets Folio offer a widget ([offer]). */
     val canOffer: Boolean get() = runCatching { manager?.isRequestPinAppWidgetSupported }.getOrNull() == true
 
+    /** How many of [widget] are on the home screen. */
+    fun count(widget: Class<out AppWidgetProvider>): Int = widgets(widget).size
+
     /** Opens the system's own "Add to home screen?" question. */
     fun offer(widget: Class<out AppWidgetProvider>) {
         runCatching { manager?.requestPinAppWidget(ComponentName(context, widget), null, null) }

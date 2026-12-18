@@ -140,7 +140,8 @@ class ImagesToPdfViewModel(private val container: AppContainer, private val hand
         val result = saveResult(container, target) {
             // Android may have closed Folio behind the save dialog: then the PDF is made again first.
             loading?.join()
-            if (_state.value.result == null) {
+            // Or cleared the cache on a full phone.
+            if (_state.value.result?.exists() != true) {
                 start()
                 work?.join()
             }

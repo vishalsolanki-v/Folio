@@ -1,5 +1,6 @@
 package com.folio.app.feature.editor
 
+import com.folio.app.formats.text.LongLines
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -91,6 +92,7 @@ class EditorViewModel(private val container: AppContainer, handle: SavedStateHan
         val doc = loaded.doc
         if (loaded.truncated || doc == null) return fail("This file is too big to edit (over 5 MB).")
         if (!doc.editable) return fail("This file uses an unusual text encoding, so saving could change it.")
+        if (withContext(Dispatchers.Default) { LongLines.tooLongToEdit(doc.text) }) return fail("This file has lines that are too long to edit on a phone.")
         val draft = withContext(Dispatchers.IO) { drafts.load(key) }?.takeIf { it != doc.text }
         _state.value = EditorUiState.Ready(file, doc, earlierDraft = draft)
     }
@@ -102,9 +104,9 @@ class EditorViewModel(private val container: AppContainer, handle: SavedStateHan
     private inline fun ready(block: (EditorUiState.Ready) -> EditorUiState.Ready) =
         _state.update { s -> if (s is EditorUiState.Ready) block(s) else s }
 
+    /** Keeps [text] for a rebuilt screen. Says nothing about unsaved edits: this runs a moment late, perhaps after a save. */
     fun updateText(text: String) {
         liveText = text
-        ready { if (it.dirty) it else it.copy(dirty = true) }
     }
 
     fun markDirty() {
@@ -173,20 +175,24 @@ class EditorViewModel(private val container: AppContainer, handle: SavedStateHan
                 SaveResult.Saved -> {
                     val typedMeanwhile = revision != savedRevision
                     if (!typedMeanwhile) withContext(draftIo) { drafts.delete(key) }
+                    val close = closeWhenSaved && !typedMeanwhile
+                    closeWhenSaved = false // or the next plain Save would close the editor
                     ready {
                         it.copy(
+                            earlierDraft = null, // older than what was just saved
                             saving = false,
                             dirty = typedMeanwhile,
                             message = "Saved",
                             savedCount = it.savedCount + 1,
-                            closeRequested = closeWhenSaved && !typedMeanwhile,
+                            closeRequested = close,
                         )
                     }
                 }
                 is SaveResult.Failed -> {
                     writeDraft(text)
                     pendingCopyText = text
-                    ready { it.copy(saving = false, message = "Folio couldn't save over this file. Your changes are safe.", askSaveCopy = true) }
+                    ready { it.copy(saving = false, message = if (result.originalIntact) "Folio couldn't save over this file. Your changes are safe."
+                        else "Saving stopped partway, so this file may be damaged. Save a copy to keep your text.", askSaveCopy = true) }
                 }
             }
         }
@@ -214,6 +220,8 @@ class EditorViewModel(private val container: AppContainer, handle: SavedStateHan
                 return@launch
             }
             val typedMeanwhile = revision != savedRevision
+            val close = closeWhenSaved && !typedMeanwhile
+            closeWhenSaved = false
             UriAccess.persist(context, target)
             val copy = container.fileResolver.resolve(target).getOrNull()
             if (!typedMeanwhile) {
@@ -234,7 +242,7 @@ class EditorViewModel(private val container: AppContainer, handle: SavedStateHan
                     dirty = typedMeanwhile,
                     message = "Saved a copy",
                     savedCount = it.savedCount + 1,
-                    closeRequested = closeWhenSaved && !typedMeanwhile,
+                    closeRequested = close,
                 )
             }
         }

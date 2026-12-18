@@ -1,5 +1,8 @@
 package com.folio.app.feature.tools
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,11 +88,15 @@ fun ImagesToPdfScreen(onBack: () -> Unit, onOpenFile: (String) -> Unit) {
         vm.messageShown()
         if (answer == SnackbarResult.ActionPerformed && uri != null) onOpenFile(uri)
     }
+    var saved by rememberSaveable(state.result?.path) { mutableStateOf(false) }
+    LaunchedEffect(state.savedUri) { if (state.savedUri != null) saved = true }
+    var shared by rememberSaveable(state.result?.path) { mutableStateOf(false) } // another app has it now
+    val leave = askBeforeLeaving(state.running, state.result != null && !saved && !shared, onBack)
     ImagesToPdfContent(
         state = state,
         imageLoader = container.imageLoader,
         snackbar = snackbar,
-        onBack = onBack,
+        onBack = leave,
         onAdd = { pick.launch(arrayOf("image/*")) },
         onRemove = vm::remove,
         onMove = vm::move,
@@ -97,7 +104,7 @@ fun ImagesToPdfScreen(onBack: () -> Unit, onOpenFile: (String) -> Unit) {
         onStart = vm::start,
         onCancel = vm::cancel,
         onSave = { saveAs.launch(vm.outputName()) },
-        onShare = { vm.share(context) },
+        onShare = { shared = true; vm.share(context) },
     )
 }
 
@@ -117,7 +124,7 @@ internal fun ImagesToPdfContent(
     onShare: () -> Unit,
 ) {
     val list = rememberLazyListState()
-    val reorder = rememberReorderState(list, first = 1, onMove)
+    val reorder = rememberReorderState(list, first = 1, count = state.pages.size, onMove)
     Scaffold(
         topBar = {
             FolioTopBar("Pictures to PDF", onBack = onBack) {

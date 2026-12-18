@@ -1,5 +1,8 @@
 package com.folio.app.core.designsystem.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -47,7 +50,8 @@ fun EmptyState(
     onAction: () -> Unit = {},
 ) {
     Column(
-        modifier.fillMaxSize().padding(horizontal = Spacing.xxl),
+        // Scrolls where it doesn't fit, as on a phone on its side or with large text.
+        modifier.fillMaxSize().wrapContentHeight().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xxl, vertical = Spacing.lg),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -82,7 +86,8 @@ fun ErrorState(
     actions: @Composable () -> Unit = {},
 ) {
     Column(
-        modifier.fillMaxSize().padding(horizontal = Spacing.xxl),
+        // Scrolls where it doesn't fit, as on a phone on its side or with large text.
+        modifier.fillMaxSize().wrapContentHeight().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xxl, vertical = Spacing.lg),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

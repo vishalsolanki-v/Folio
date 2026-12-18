@@ -19,9 +19,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 
-/** Drag-to-reorder for a lazy list whose movable rows have String keys. Rows before [first] in the list stay put. */
+/** Drag-to-reorder for a lazy list whose movable rows have String keys. Only the [count] rows from [first] on move. */
 @Stable
-class ReorderState(private val list: LazyListState, private val first: Int, private val onMove: (from: Int, to: Int) -> Unit) {
+class ReorderState(private val list: LazyListState, private val first: Int, private val count: () -> Int, private val onMove: (from: Int, to: Int) -> Unit) {
     var dragged by mutableStateOf<String?>(null)
         private set
 
@@ -50,7 +50,7 @@ class ReorderState(private val list: LazyListState, private val first: Int, priv
         if (row.index != expectedIndex) return // the last swap isn't laid out yet
         val middle = row.offset + shift + row.size / 2f
         val over = list.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-            item.index >= first && item.index != row.index && middle >= item.offset && middle < item.offset + item.size
+            item.index in first until first + count() && item.index != row.index && middle >= item.offset && middle < item.offset + item.size
         } ?: return
         val newOffset = if (over.index > row.index) over.offset + over.size - row.size else over.offset
         val topIndex = list.firstVisibleItemIndex
@@ -79,9 +79,10 @@ class ReorderState(private val list: LazyListState, private val first: Int, priv
 }
 
 @Composable
-fun rememberReorderState(list: LazyListState, first: Int, onMove: (Int, Int) -> Unit): ReorderState {
+fun rememberReorderState(list: LazyListState, first: Int, count: Int, onMove: (Int, Int) -> Unit): ReorderState {
+    val rows by rememberUpdatedState(count)
     val move by rememberUpdatedState(onMove)
-    val state = remember(list, first) { ReorderState(list, first) { from, to -> move(from, to) } }
+    val state = remember(list, first) { ReorderState(list, first, { rows }) { from, to -> move(from, to) } }
     LaunchedEffect(state.dragged) { state.scrollAtEdges() }
     return state
 }

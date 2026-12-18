@@ -1,5 +1,6 @@
 package com.folio.app.feature.viewer
 
+import com.folio.app.formats.pdf.PdfPasswords
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -201,6 +202,7 @@ class ViewerViewModel(private val container: AppContainer, private val handle: S
             ?.takeIf { it.isNotBlank() } ?: safeName
         val persisted = withContext(Dispatchers.IO) { UriAccess.isPersisted(container.context, newUri) }
         container.library.rename(recentUri.value, actualName, newUri.toString(), persisted)
+        PdfPasswords.move(activeUri.value, newUri.toString())
         handle[RENAMED_KEY] = newUri.toString()
         activeUri.value = newUri.toString()
         recentUri.value = newUri.toString()

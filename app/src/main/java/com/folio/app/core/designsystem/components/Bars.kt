@@ -126,6 +126,7 @@ fun FilterChipsRow(
         itemsIndexed(labels) { index, label ->
             val isSelected = index == selected
             Surface(
+                selected = isSelected, // what a screen reader says
                 onClick = { onSelect(index) },
                 shape = PillShape,
                 color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
@@ -150,6 +151,7 @@ fun FindBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     autoFocus: Boolean = true,
+    searching: Boolean = false,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (autoFocus) focus.requestFocus() }
@@ -174,7 +176,7 @@ fun FindBar(
         }
         if (query.isNotEmpty()) {
             Text(
-                if (matchCount == 0) "0 / 0" else "${matchIndex + 1} / $matchCount",
+                if (searching) "…" else if (matchCount == 0) "0 / 0" else "${matchIndex + 1} / $matchCount",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = Spacing.sm),

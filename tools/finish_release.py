@@ -13,7 +13,7 @@ CERTIFICATE = "19bf74536960acb7421491ba83096bf9f68ac68ea7ad5547810c557c328fe218"
 
 
 def tool(name, *args):
-    folder = max((pathlib.Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir(), key=lambda p: [int(n) for n in re.findall(r"\d+", p.name)])
+    folder = max((pathlib.Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir(), key=lambda p: ("-" not in p.name, [int(n) for n in re.findall(r"\d+", p.name)]))
     path = next(p for p in (folder / name, folder / f"{name}.exe", folder / f"{name}.bat") if p.exists())
     done = subprocess.run([str(path), *args], capture_output=True, text=True)
     return done.returncode, done.stdout + done.stderr
@@ -37,12 +37,13 @@ def main(apk, date):
     version = re.search(r'versionName = "([^"]+)"', gradle)[1]
     code = re.search(r"versionCode = (\d+)", gradle)[1]
 
-    _, signer = tool("apksigner", "verify", "--print-certs", str(apk))
-    check("signed with Folio's release key", CERTIFICATE in signer.replace(":", "").lower())
+    verified, signer = tool("apksigner", "verify", "--print-certs", str(apk))
+    check("signed with Folio's release key", verified == 0 and CERTIFICATE in signer.replace(":", "").lower())
     _, badging = tool("aapt2", "dump", "badging", str(apk))
     check("is this version", f"package: name='online.vishalsolanki.folio' versionCode='{code}' versionName='{version}'" in badging, f"{version} ({code})")
-    asked = set(re.findall(r"uses-permission: name='([^']+)'", tool("aapt2", "dump", "permissions", str(apk))[1]))
-    check("asks for no permissions", asked <= {"online.vishalsolanki.folio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}, ", ".join(asked))
+    read, permissions = tool("aapt2", "dump", "permissions", str(apk))
+    asked = set(re.findall(r"uses-permission[\w-]*: name='([^']+)'", permissions))
+    check("asks for no permissions", read == 0 and asked <= {"online.vishalsolanki.folio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}, ", ".join(asked))
     check("aligned for 16 KB pages", tool("zipalign", "-c", "-P", "16", "4", str(apk))[0] == 0)
     data = apk.read_bytes()
     check("no dependency block", (0x504B4453).to_bytes(4, "little") not in data[data.rfind(b"APK Sig Block 42") - 200_000:] if b"APK Sig Block 42" in data else False)

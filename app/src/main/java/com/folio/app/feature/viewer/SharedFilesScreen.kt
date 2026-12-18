@@ -28,7 +28,7 @@ fun SharedFilesScreen(route: SharedFiles, onBack: () -> Unit, onOpen: (Viewer) -
     val container = appContainer()
     val context = LocalContext.current
     val files by produceState<List<Pair<String, OpenedFile?>>?>(null, route) {
-        value = route.uris.map { it to container.fileResolver.resolve(Uri.parse(it), source = route.source).getOrNull() }
+        value = route.uris.distinct().map { it to container.fileResolver.resolve(Uri.parse(it), source = route.source).getOrNull() }
     }
     Scaffold(topBar = { FolioTopBar("${route.uris.size} shared files", onBack = onBack) }) { padding ->
         val list = files

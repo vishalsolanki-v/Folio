@@ -18,6 +18,7 @@ object MimeSniffer {
     private const val OCTET = "application/octet-stream"
     private const val ZIP_MAX_ENTRIES = 200
     private const val ZIP_MAX_BYTES = 2L * 1024 * 1024
+    private const val ZIP_MAX_UNPACKED = 16L * 1024 * 1024
 
     /**
      * @param head the first [HEAD_SIZE] bytes (or fewer for small files)
@@ -58,6 +59,8 @@ object MimeSniffer {
             at(0, "GIF87a") || at(0, "GIF89a") -> "image/gif"
             at(0, "RIFF") && at(8, "WEBP") -> "image/webp"
             at(0, "RIFF") && at(8, "WAVE") -> "audio/wav"
+            // Many recorders write sound into a file that calls itself a general MP4.
+            at(4, "ftyp") && extension in setOf("m4a", "m4b") -> "audio/mp4"
             at(4, "ftyp") -> ftypBrand(String(h, 8, minOf(4, h.size - 8), Charsets.ISO_8859_1))
             at(0, "ID3") -> "audio/mpeg"
             at(0, "fLaC") -> "audio/flac"
@@ -98,14 +101,23 @@ object MimeSniffer {
                 val names = HashSet<String>()
                 var mimetype: String? = null
                 var count = 0
+                var unpacked = 0L
+                val buffer = ByteArray(64 * 1024)
                 while (count < ZIP_MAX_ENTRIES) {
                     val entry = zip.nextEntry ?: break
                     count++
                     names += entry.name
                     if (entry.name == "mimetype") mimetype = ByteArray(100).let { buf -> String(buf, 0, maxOf(0, zip.read(buf)), Charsets.US_ASCII).trim() }
                     classify(names, mimetype)?.let { return@use it }
+                    // Going to the next entry unpacks this one, and a small file can unpack to gigabytes.
+                    while (true) {
+                        val n = zip.read(buffer)
+                        if (n < 0) break
+                        unpacked += n
+                        if (unpacked > ZIP_MAX_UNPACKED) return@use byFolder(names)
+                    }
                 }
-                if (count == 0) null else ZIP
+                if (count == 0) null else byFolder(names) ?: ZIP
             }
         }
     } catch (_: IOException) {
@@ -121,6 +133,15 @@ object MimeSniffer {
         mimetype == "application/epub+zip" || "META-INF/container.xml" in names -> "application/epub+zip"
         mimetype?.startsWith("application/vnd.oasis.opendocument.") == true -> mimetype
         "AndroidManifest.xml" in names && "classes.dex" in names -> "application/vnd.android.package-archive"
+        else -> null
+    }
+
+    /** A guess from what was seen before giving up: a large sheet or picture may come before the part that tells for sure. */
+    private fun byFolder(names: Set<String>): String? = when {
+        "[Content_Types].xml" !in names && names.none { it.startsWith("_rels/") || it.startsWith("docProps/") } -> null
+        names.any { it.startsWith("word/") } -> DOCX
+        names.any { it.startsWith("xl/") } -> XLSX
+        names.any { it.startsWith("ppt/") } -> PPTX
         else -> null
     }
 
