@@ -3,9 +3,10 @@
 What changed in each Folio release. The newest is at the top. Each entry is also the text of its
 [GitHub release](https://github.com/vishalsolanki-v/Folio/releases).
 
-## 1.2.0 (not released yet)
+## 1.2.0 (19 December 2026)
 
-Fill in and sign PDFs on your phone, and a much smaller app.
+Fill in and sign PDFs on your phone, and a much smaller app. 1.1.0 was never released on its own, so this update also
+brings everything listed under 1.1.0 below. Install it over 1.0.1: your Recents, pins, folders and settings stay.
 
 ### New
 
@@ -27,7 +28,7 @@ Fill in and sign PDFs on your phone, and a much smaller app.
   processors, used by computer emulators, and conversion tables for old Chinese, Japanese and Korean text encodings that
   Folio never used are left out.
 
-## 1.1.0 (not released yet)
+## 1.1.0 (not released on its own; included in 1.2.0)
 
 Folio can now do everyday jobs with your files, not only open them: six offline tools for pictures and PDFs, plus
 bookmarks, continue reading and home screen widgets. Still no permissions, no internet and nothing collected. Every tool
