@@ -101,7 +101,8 @@ class FillSignScreenTest {
 
         state = state.copy(draft = FillDraft().add { TextItem(it, 0, 100f, 300f, "Asha") }, selected = 1)
         rule.waitForIdle()
-        for (label in listOf("Smaller", "Bigger", "Edit", "Delete", "Done")) rule.onNodeWithText(label).assertIsDisplayed()
+        for (label in listOf("Smaller", "Bigger", "Edit", "Delete")) rule.onNodeWithContentDescription(label).assertIsDisplayed()
+        rule.onNodeWithText("Done").assertIsDisplayed()
 
         state = state.copy(selected = null, placing = Placing.Tick, signed = true)
         rule.waitForIdle()

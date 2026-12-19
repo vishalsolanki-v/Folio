@@ -244,16 +244,17 @@ private fun FillBar(
         Column(Modifier.navigationBarsPadding().padding(vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             val selected = state.draft.item(state.selected)
             when {
+                // Icons, so that Done stays on screen on a narrow phone.
                 selected != null -> Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.screen),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PillButton("Smaller", { onResize(1 / 1.2f) }, style = PillStyle.Outline)
-                    PillButton("Bigger", { onResize(1.2f) }, style = PillStyle.Outline)
-                    if (selected is TextItem) PillButton("Edit", onEdit, style = PillStyle.Outline, icon = R.drawable.ic_edit)
-                    PillButton("Delete", onDelete, style = PillStyle.Outline, icon = R.drawable.ic_delete)
-                    PillButton("Done", onDeselect)
+                    IconAction(R.drawable.ic_remove, "Smaller", { onResize(1 / 1.2f) })
+                    IconAction(R.drawable.ic_add, "Bigger", { onResize(1.2f) })
+                    if (selected is TextItem) IconAction(R.drawable.ic_edit, "Edit", onEdit)
+                    IconAction(R.drawable.ic_delete, "Delete", onDelete)
+                    Box(Modifier.weight(1f))
+                    PillButton("Done", onDeselect, modifier = Modifier.padding(end = Spacing.sm))
                 }
                 state.placing != null -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Spacing.screen).semantics { liveRegion = LiveRegionMode.Polite },

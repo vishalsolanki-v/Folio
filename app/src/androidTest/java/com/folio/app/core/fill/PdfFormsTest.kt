@@ -156,7 +156,7 @@ class PdfFormsTest {
             val form = doc.documentCatalog.acroForm
             assertEquals("Asha Verma", form.getField("name").valueAsString)
             assertTrue((form.getField("agree") as PDCheckBox).isChecked)
-            assertEquals("MH", form.getField("state").valueAsString)
+            assertEquals(listOf("MH"), (form.getField("state") as PDComboBox).value)
         }
         val handle = PdfDocumentHandle.open(context, Uri.fromFile(out), null)
         try {
