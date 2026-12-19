@@ -35,6 +35,7 @@ import com.folio.app.core.designsystem.Spacing
 import com.folio.app.core.designsystem.components.FilterChipsRow
 import com.folio.app.core.designsystem.components.FolioBottomSheet
 import com.folio.app.core.designsystem.components.SheetRow
+import com.folio.app.core.files.UriAccess
 import com.folio.app.core.model.FileFamily
 import com.folio.app.core.model.FormatInfo
 import com.folio.app.core.model.OpenedFile
@@ -52,6 +53,15 @@ internal fun MoreSheet(
     onShare: () -> Unit,
     onOpenInBrowser: (() -> Unit)?,
     onOpenWith: () -> Unit,
+    onGoToPage: (() -> Unit)? = null,
+    onBookmarks: (() -> Unit)? = null,
+    hasContents: Boolean = false,
+    onExamPhoto: (() -> Unit)? = null,
+    onImageTools: (() -> Unit)? = null,
+    onMakePdf: (() -> Unit)? = null,
+    onPdfToImages: (() -> Unit)? = null,
+    onPdfPages: (() -> Unit)? = null,
+    onFillSign: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onPrint: () -> Unit,
     onPaper: (Paper) -> Unit,
@@ -62,6 +72,8 @@ internal fun MoreSheet(
 ) {
     FolioBottomSheet(onDismiss = onDismiss, title = file.name) {
         SheetRow(R.drawable.ic_share, "Share", { onDismiss(); onShare() })
+        onGoToPage?.let { SheetRow(R.drawable.ic_description, "Go to page", { onDismiss(); it() }) }
+        onBookmarks?.let { SheetRow(R.drawable.ic_bookmark, if (hasContents) "Bookmarks and contents" else "Bookmarks", { onDismiss(); it() }) }
         onOpenInBrowser?.let {
             // Unlike Folio's own viewer, the browser runs a page's scripts and fetches what it links to.
             val web = file.mime == "text/html" || file.mime == "application/xhtml+xml" || file.mime == "image/svg+xml"
@@ -71,8 +83,16 @@ internal fun MoreSheet(
             )
         }
         SheetRow(R.drawable.ic_open_in_new, "Open with another app", { onDismiss(); onOpenWith() })
+        onImageTools?.let { SheetRow(R.drawable.ic_image, "Resize, crop or convert", { onDismiss(); it() }, supporting = "Smaller file, JPG, PNG or WebP") }
+        onMakePdf?.let { SheetRow(R.drawable.ic_picture_as_pdf, "Make a PDF", { onDismiss(); it() }, supporting = "Add more pictures if you like") }
+        onFillSign?.let { SheetRow(R.drawable.ic_signature, "Fill in and sign", { onDismiss(); it() }, supporting = "Type into a form, add text, ticks and your signature") }
+        onPdfToImages?.let { SheetRow(R.drawable.ic_image, "Save pages as pictures", { onDismiss(); it() }, supporting = "JPG or PNG, all pages or some") }
+        onPdfPages?.let { SheetRow(R.drawable.ic_content_copy, "Extract, delete or split pages", { onDismiss(); it() }, supporting = "Makes a new PDF") }
+        onExamPhoto?.let { SheetRow(R.drawable.ic_id_card, "Resize for a form", { onDismiss(); it() }, supporting = "Exact pixels and KB") }
         if (canRename && onRename != null) {
             SheetRow(R.drawable.ic_rename, "Rename", { onDismiss(); onRename() })
+        } else if (UriAccess.renameNeedsFolder(file.uri)) {
+            SheetRow(R.drawable.ic_rename, "Rename", {}, supporting = UriAccess.RENAME_NEEDS_FOLDER, enabled = false)
         }
         if (canPrint) SheetRow(R.drawable.ic_print, "Print or save as PDF", { onDismiss(); onPrint() })
         toggles.forEach { (label, on) ->

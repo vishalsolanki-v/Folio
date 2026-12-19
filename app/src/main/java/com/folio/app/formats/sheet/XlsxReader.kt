@@ -1,5 +1,6 @@
 package com.folio.app.formats.sheet
 
+import java.util.concurrent.CancellationException
 import com.folio.app.core.files.LimitedStream
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
@@ -24,6 +25,7 @@ class XlsxReader(private val zip: ZipFile) : Closeable {
 
     companion object {
         const val MAX_ROWS = 100_000
+        const val FIRST_ROWS = 200
         const val MAX_COLUMNS = 1_000
         private const val MAX_PART_BYTES = 50L * 1024 * 1024
         private const val MAX_SHEET_BYTES = 512L * 1024 * 1024
@@ -33,12 +35,17 @@ class XlsxReader(private val zip: ZipFile) : Closeable {
     }
 
     private var date1904 = false
+    private val patterns = HashMap<String, DateTimeFormatter>()
     val sheets: List<SheetRef> by lazy { readWorkbook() }
     private val sharedStrings: List<String> by lazy { readSharedStrings() }
     /** Number format code per cell style index (cellXfs order). */
     private val styleFormats: List<CellFormat> by lazy { readStyles() }
 
-    fun readSheet(ref: SheetRef): SheetData {
+    /**
+     * @param onFirstRows gets the first [FIRST_ROWS] rows of a longer sheet early, so there is something to see meanwhile
+     * @param stop asked now and then; true ends the reading with a CancellationException
+     */
+    fun readSheet(ref: SheetRef, onFirstRows: (SheetData) -> Unit = {}, stop: () -> Boolean = { false }): SheetData {
         val rows = ArrayList<Array<String?>>()
         var columns = 0
         var truncated = false
@@ -57,6 +64,8 @@ class XlsxReader(private val zip: ZipFile) : Closeable {
                 while (cells.isNotEmpty() && cells.last() == null) cells.removeAt(cells.lastIndex)
                 rows.add(cells.toTypedArray())
                 columns = maxOf(columns, cells.size)
+                if (rows.size == FIRST_ROWS) onFirstRows(SheetData(ref.name, rows.toList(), columns, false))
+                if (rows.size % 64 == 0 && stop()) throw CancellationException("The sheet was closed")
             }
             loop@ while (true) {
                 when (p.next()) {
@@ -110,12 +119,28 @@ class XlsxReader(private val zip: ZipFile) : Closeable {
     }
 
     private fun number(raw: String, format: CellFormat): String {
+        // Most cells are plain numbers that are shown as they are written. Big sheets have a million of them.
+        if (format == CellFormat.General && isPlain(raw)) return raw
         val n = raw.toBigDecimalOrNull() ?: return raw
         return when (format) {
             CellFormat.General -> plain(n)
             CellFormat.Percent -> plain(n.movePointRight(2)) + "%"
             else -> runCatching { date(n.toDouble(), format) }.getOrElse { plain(n) }
         }
+    }
+
+    /** Digits, perhaps with a minus sign in front and a point inside: nothing that rounding or tidying would change. */
+    private fun isPlain(raw: String): Boolean {
+        val from = if (raw.startsWith('-')) 1 else 0
+        if (raw.length - from !in 1..15) return false
+        var point = -1
+        for (i in from until raw.length) {
+            val c = raw[i]
+            if (c == '.') { if (point >= 0) return false; point = i } else if (c !in '0'..'9') return false
+        }
+        if (raw[from] == '0' && raw.length > from + 1 && point != from + 1) return false // 007
+        if (raw[from] == '0' && from == 1 && raw.all { it in "-0." }) return false // -0
+        return point < 0 || (point > from && raw.last() != '0' && raw.last() != '.')
     }
 
     private fun plain(n: BigDecimal): String {
@@ -138,7 +163,7 @@ class XlsxReader(private val zip: ZipFile) : Closeable {
             CellFormat.Time -> "HH:mm"
             else -> "HH:mm:ss"
         }
-        return time.format(DateTimeFormatter.ofPattern(pattern))
+        return time.format(patterns.getOrPut(pattern) { DateTimeFormatter.ofPattern(pattern) })
     }
 
     private fun readWorkbook(): List<SheetRef> {
@@ -276,7 +301,7 @@ fun columnName(index: Int): String {
     return sb.reverse().toString()
 }
 
-private val XmlPullParser.local: String get() = name.substringAfter(':')
+private val XmlPullParser.local: String get() = name.let { if (':' in it) it.substringAfter(':') else it }
 
 private fun XmlPullParser.attr(name: String): String? {
     for (i in 0 until attributeCount) if (getAttributeName(i) == name) return getAttributeValue(i)

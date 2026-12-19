@@ -16,7 +16,7 @@ import java.io.File
 
 /** Hands files to other apps (Share, Open with another app) with a read grant. */
 object Sharing {
-    private fun findActivity(context: Context): android.app.Activity? {
+    fun findActivity(context: Context): android.app.Activity? {
         var current: Context? = context
         val visited = HashSet<Context>()
         while (current != null && visited.add(current)) {
@@ -92,16 +92,16 @@ object Sharing {
     }
 
     /** Shares multiple files at once. */
-    fun shareMultiple(context: Context, uris: List<Uri>) {
+    fun shareMultiple(context: Context, uris: List<Uri>, mime: String = "*/*") {
         if (uris.isEmpty()) return
         if (uris.size == 1) {
-            share(context, uris.first(), "*/*", "file")
+            share(context, uris.first(), mime, "file")
             return
         }
         val outUris = ArrayList(uris.mapNotNull { outgoingUri(context, it) })
         if (outUris.isEmpty()) return cantShare(context)
         val send = Intent(Intent.ACTION_SEND_MULTIPLE)
-            .setType("*/*")
+            .setType(mime)
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, outUris)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val clip = ClipData.newUri(context.contentResolver, "files", outUris.first())
@@ -133,10 +133,17 @@ object Sharing {
 
     private val TEXT_LIKE = setOf("application/json", "application/xml", "application/x-yaml", "application/yaml", "application/toml", "application/javascript", "application/x-sh")
 
-    /** Renames the original document through its provider. Private viewer copies are never renamed as a substitute. */
+    /**
+     * Renames the original document through its provider. Private viewer copies are never renamed as a substitute.
+     * The provider may move the file to a new URI and revoke the old grant; the new one is only temporary until Folio
+     * takes it, so a lasting grant is carried over here.
+     */
     fun renameFile(context: Context, uri: Uri, newName: String): Uri? {
         val clean = LocalCopies.safeName(newName)
         if (!UriAccess.canRename(context, uri)) return null
-        return runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, clean) }.getOrNull()
+        val lasting = UriAccess.isPersisted(context, uri)
+        val newUri = runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, clean) }.getOrNull()
+        if (newUri != null && newUri != uri && lasting) UriAccess.persist(context, newUri)
+        return newUri
     }
 }

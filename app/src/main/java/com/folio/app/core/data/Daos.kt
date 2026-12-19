@@ -1,6 +1,8 @@
 package com.folio.app.core.data
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
@@ -20,6 +22,14 @@ interface RecentDao {
     @Query("UPDATE recent SET pinned = :pinned WHERE uri = :uri")
     suspend fun setPinned(uri: String, pinned: Boolean)
 
+    /** Does nothing when the file isn't in Recents. */
+    @Query("UPDATE recent SET page = :page, pages = :pages WHERE uri = :uri")
+    suspend fun setPlace(uri: String, page: Int, pages: Int)
+
+    /** The document opened last that has more than one page. */
+    @Query("SELECT * FROM recent WHERE pages > 1 ORDER BY lastOpenedAt DESC LIMIT 1")
+    fun observeLastRead(): Flow<RecentFile?>
+
     @Query("UPDATE recent SET persisted = 0 WHERE uri = :uri")
     suspend fun clearPersisted(uri: String)
 
@@ -29,31 +39,24 @@ interface RecentDao {
     @Query("UPDATE recent SET name = :newName WHERE uri = :uri")
     suspend fun rename(uri: String, newName: String)
 
-    @Query("UPDATE recent SET name = :newName, uri = :newUri WHERE uri = :oldUri")
-    suspend fun updateUriAndName(oldUri: String, newUri: String, newName: String)
-
+    /** Moves a row to [newUri], merging it into any row already there. [persisted] is about [newUri], not the old one. */
     @Transaction
-    suspend fun updateAfterRename(oldUri: String, newUri: String, newName: String) {
-        if (oldUri == newUri) {
-            rename(oldUri, newName)
-            return
-        }
+    suspend fun moveTo(oldUri: String, newUri: String, newName: String, persisted: Boolean, localCopyPath: String?) {
         val previous = get(oldUri) ?: return
         val destination = get(newUri)
-        if (destination == null) {
-            updateUriAndName(oldUri, newUri, newName)
-        } else {
-            delete(oldUri)
-            upsert(
-                destination.copy(
-                    name = newName,
-                    pinned = destination.pinned || previous.pinned,
-                    sourceApp = destination.sourceApp ?: previous.sourceApp,
-                    localCopyPath = destination.localCopyPath ?: previous.localCopyPath,
-                    persisted = destination.persisted || previous.persisted,
-                ),
-            )
-        }
+        delete(oldUri)
+        upsert(
+            (destination ?: previous).copy(
+                uri = newUri,
+                name = newName,
+                pinned = previous.pinned || destination?.pinned == true,
+                sourceApp = destination?.sourceApp ?: previous.sourceApp,
+                localCopyPath = localCopyPath ?: destination?.localCopyPath,
+                persisted = persisted,
+                page = previous.page,
+                pages = previous.pages,
+            ),
+        )
     }
 
     /** Rows that look like the same file reached through another URI. */
@@ -94,4 +97,49 @@ interface PinnedFolderDao {
 
     @Query("SELECT COUNT(*) FROM folder")
     suspend fun count(): Int
+}
+
+@Dao
+interface ReadingDao {
+    @Query("SELECT * FROM bookmark WHERE fileKey = :fileKey ORDER BY page")
+    fun observeBookmarks(fileKey: String): Flow<List<Bookmark>>
+
+    @Query("SELECT * FROM bookmark WHERE fileKey = :fileKey AND page = :page")
+    suspend fun bookmark(fileKey: String, page: Int): Bookmark?
+
+    /** Returns the bookmark it removed, or null when it added one. */
+    @Transaction
+    suspend fun toggleBookmark(fresh: Bookmark): Bookmark? {
+        val existing = bookmark(fresh.fileKey, fresh.page)
+        if (existing == null) addBookmark(fresh) else deleteBookmark(fresh.fileKey, fresh.page)
+        return existing
+    }
+
+    /** Does nothing when the page already has one, so its name stays. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addBookmark(bookmark: Bookmark)
+
+    @Upsert
+    suspend fun upsert(bookmark: Bookmark)
+
+    @Query("UPDATE bookmark SET label = :label WHERE fileKey = :fileKey AND page = :page")
+    suspend fun nameBookmark(fileKey: String, page: Int, label: String)
+
+    @Query("DELETE FROM bookmark WHERE fileKey = :fileKey AND page = :page")
+    suspend fun deleteBookmark(fileKey: String, page: Int)
+
+    @Query("SELECT * FROM reading WHERE fileKey = :fileKey")
+    suspend fun place(fileKey: String): ReadingPlace?
+
+    @Upsert
+    suspend fun upsert(place: ReadingPlace)
+
+    @Query("DELETE FROM reading WHERE fileKey = :fileKey")
+    suspend fun deletePlace(fileKey: String)
+
+    @Query("DELETE FROM reading WHERE fileKey NOT IN (SELECT fileKey FROM reading ORDER BY updatedAt DESC LIMIT :keep)")
+    suspend fun trimPlaces(keep: Int)
+
+    @Query("DELETE FROM reading")
+    suspend fun deletePlaces()
 }

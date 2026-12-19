@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Folio" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/folio_background</item>
+        <!-- Folio has its own dark theme. Some phones (seen on MIUI 12) would recolour it and make text invisible. -->
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

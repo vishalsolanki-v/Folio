@@ -20,6 +20,12 @@
 -keep class io.legere.pdfiumandroid.** { *; }
 -keepclasseswithmembernames,includedescriptorclasses class * { native <methods>; }
 
+# pdfbox-android ships its own keep rules and reads its fonts and glyph lists from assets. Bouncy Castle is left out on
+# purpose (only PDFs locked to a certificate need it).
+-dontwarn org.bouncycastle.**
+-dontwarn com.gemalto.jp2.**
+-dontwarn javax.xml.**
+
 # Readable stack traces in Play Console without exposing more than needed.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

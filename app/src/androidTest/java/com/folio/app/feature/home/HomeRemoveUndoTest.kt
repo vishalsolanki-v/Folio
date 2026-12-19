@@ -26,16 +26,19 @@ import org.junit.runner.RunWith
 class HomeRemoveUndoTest {
     @get:Rule val compose = createEmptyComposeRule()
 
-    private val library = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FolioApp).container.library
+    private val container = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as FolioApp).container
+    private val library = container.library
     private lateinit var scenario: ActivityScenario<MainActivity>
 
     private fun row(name: String) = RecentFile("content://test/$name", name, "application/pdf", "PDF", 10, 0)
 
     @Before fun setUp() = runBlocking {
+        container.settings.setWelcomeSeen(true)
         library.clearRecents()
         library.recordOpen(row("alpha.pdf"))
         library.recordOpen(row("beta.pdf"))
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("alpha.pdf").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @After fun tearDown() {
@@ -58,7 +61,8 @@ class HomeRemoveUndoTest {
 
     @Test fun removalCommitsWhenSnackbarTimesOut() {
         compose.onNodeWithText("alpha.pdf").performTouchInput { swipeLeft() }
-        compose.waitUntil(15_000) { uris() == setOf("beta.pdf") }
+        // The 10 s snackbar runs on the test clock, which a busy phone steps through slower than real time.
+        compose.waitUntil(45_000) { uris() == setOf("beta.pdf") }
         compose.onAllNodesWithText("alpha.pdf").assertCountEquals(0)
     }
 

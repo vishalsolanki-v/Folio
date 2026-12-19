@@ -103,6 +103,7 @@ fun HomeScreen(
     onEditFile: (String) -> Unit,
     onOpenFolder: (Folder) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTools: () -> Unit,
 ) {
     val container = appContainer()
     val vm: HomeViewModel = viewModel { HomeViewModel(container.library, container.context) }
@@ -121,7 +122,13 @@ fun HomeScreen(
     var fileToRename by remember { mutableStateOf<RecentFile?>(null) }
     var renameError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(state.filter, state.query, state.sort) { selected = emptySet() }
+    // Another list, another selection. Not on the first run, which is also what follows a rotation.
+    var listed by remember { mutableStateOf<Any?>(null) }
+    val list = Triple(state.filter, state.query, state.sort)
+    LaunchedEffect(list) {
+        if (listed != null && listed != list) selected = emptySet()
+        listed = list
+    }
 
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -253,6 +260,11 @@ fun HomeScreen(
                         IconAction(R.drawable.ic_close, "Done selecting", ::exitSelection)
                     } else {
                         Text("Folio", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                        TextButton(onOpenTools, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+                            Icon(painterResource(R.drawable.ic_tools), contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(Spacing.xs))
+                            Text("Tools", style = MaterialTheme.typography.labelLarge)
+                        }
                         IconAction(R.drawable.ic_note_add, "New file", { showCreateSheet = true })
                         IconAction(R.drawable.ic_settings, "Settings", onOpenSettings)
                     }
@@ -314,7 +326,10 @@ fun HomeScreen(
                         onPin = vm::setPinned,
                         onShare = ::share,
                         onRemove = ::remove,
-                        onRename = { fileToRename = it },
+                        onRename = {
+                            if (UriAccess.renameNeedsFolder(Uri.parse(it.uri))) scope.launch { snackbar.showSnackbar(UriAccess.RENAME_NEEDS_FOLDER) }
+                            else fileToRename = it
+                        },
                         selectionMode = selectionMode,
                         selected = row.uri in selected,
                         onSelect = ::toggleSelection,
@@ -351,7 +366,7 @@ fun HomeScreen(
 
     if (showRemoveConfirm) ConfirmDialog(
         title = "Remove from recents?",
-        text = "${selected.size} ${if (selected.size == 1) "file" else "files"} will be removed from Folio's recent list. The original files stay where they are.",
+        text = "${selected.size} ${if (selected.size == 1) "file" else "files"} will be removed from Folio's recent list, with Folio's private copies of files that came from other apps. Original files stay where they are.",
         confirmLabel = "Remove",
         onConfirm = { vm.bulkRemove(selected); showRemoveConfirm = false; exitSelection() },
         dismissLabel = "Cancel",
@@ -506,7 +521,7 @@ private fun RecentRow(
                     IconAction(R.drawable.ic_more_vert, "More options for ${row.name}", { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         // Only files Folio keeps access to can be renamed; a storage that refuses says so in the dialog.
-                        if (row.persisted) {
+                        if (row.persisted || UriAccess.isInsideTree(Uri.parse(row.uri))) {
                             DropdownMenuItem(
                                 text = { Text("Rename") },
                                 leadingIcon = { Icon(painterResource(R.drawable.ic_rename), null) },

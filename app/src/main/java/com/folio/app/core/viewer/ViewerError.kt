@@ -5,6 +5,14 @@ import androidx.compose.ui.Modifier
 import com.folio.app.core.designsystem.components.ErrorState
 import com.folio.app.core.designsystem.components.PillButton
 import com.folio.app.core.designsystem.components.PillStyle
+import com.folio.app.core.files.NoSpaceException
+
+/** What to say when opening a file ended in [error]. */
+fun whyNotShown(error: Throwable?): String = when {
+    error is OutOfMemoryError || error?.message in setOf("too large", "Part too large") -> "This file is too large to preview on this phone."
+    error is NoSpaceException -> "There isn't enough free space on this phone to open this file."
+    else -> "This file looks damaged, so Folio can't show it."
+}
 
 /** The standard "can't show this" screen for any format (plan §2.3). */
 @Composable

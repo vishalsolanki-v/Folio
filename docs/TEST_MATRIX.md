@@ -154,8 +154,8 @@ Use `ActivityScenario.recreate()`, "Don't keep activities", and `adb shell am ki
 
 | Scenario | Expected | Coverage |
 |---|---|---|
-| Open a file from WhatsApp (temporary grant), close WhatsApp, reopen from Recents | Private copy opens (≤ 25 MB) | 🟡 `LibraryTest` (logic). ❌ End-to-end |
-| Same, with the file over 25 MB or "Keep copies" off | "No longer available", with Remove | ❌ |
+| Open a file from WhatsApp (temporary grant), close WhatsApp, reopen from Recents | Private copy opens (≤ a quarter of the "Space for copies" limit: 75 MB by default) | 🟡 `LibraryTest` (logic). ❌ End-to-end |
+| Same, with the file over that size or "Keep copies" off | "No longer available", with Remove | ❌ |
 | Picked file (persisted grant), then the same file shared from another app | Persisted access kept | 🐞 [CORE-2](AUDIT.md#core-2) (`LibraryTest` currently asserts the bug) |
 | Rename a picked file on Internal storage, reboot, reopen | Opens; second rename works | 🐞 [FEAT-2](AUDIT.md#feat-2) |
 | Remove an added folder, then tap a Recents row from inside it | Row removed, or a clear message | 🐞 [CORE-8](AUDIT.md#core-8) |

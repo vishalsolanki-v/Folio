@@ -60,6 +60,24 @@ class FileSaverTest {
         assertTrue(work().listFiles().isNullOrEmpty())
     }
 
+    @Test fun savesALargeFileAndNoticesOneMissingByte() {
+        val large = tmp.root.resolve("large").apply { writeBytes(ByteArray(64 * 1024 * 2) { it.toByte() }) } // exactly two buffers
+        val target = FakeTarget(original.copyOf())
+        assertEquals(SaveResult.Saved, FileSaver.overwrite(target, large, work()))
+        assertArrayEquals(large.readBytes(), target.data)
+        val bad = FakeTarget(original.copyOf(), dropLastByte = true)
+        assertTrue((FileSaver.overwrite(bad, large, work()) as SaveResult.Failed).originalIntact)
+        assertArrayEquals(original, bad.data)
+    }
+
+    @Test fun missingSourceNeverTouchesTheTarget() {
+        val target = FakeTarget(original.copyOf())
+        val result = FileSaver.overwrite(target, tmp.root.resolve("gone"), work()) as SaveResult.Failed
+        assertTrue(result.originalIntact)
+        assertEquals(0, target.writes)
+        assertTrue(work().listFiles().isNullOrEmpty())
+    }
+
     @Test fun shorterContentLeavesNoStaleBytes() {
         val target = FakeTarget(edited.copyOf())
         assertEquals(SaveResult.Saved, FileSaver.overwrite(target, "short".toByteArray(), work()))

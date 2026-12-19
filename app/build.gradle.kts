@@ -73,8 +73,8 @@ android {
         applicationId = "online.vishalsolanki.folio"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -95,10 +95,18 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the released app, so testing (and the instrumented tests, which clear Recents) never
+            // touches a real install or its data.
+            applicationIdSuffix = ".debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug").takeIf { debugSignedRelease }
             isMinifyEnabled = true
             isShrinkResources = true
+            // Phones only: Intel (x86) phones ended at Android 6, below minSdk, and Intel Chromebooks translate ARM
+            // apps. Leaving x86 out takes 9 MB off the APK; debug builds keep it for emulators.
+            ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -110,6 +118,14 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    packaging {
+        resources {
+            // jcodings' tables for converting Big5, EUC, GBK and other old encodings: about 1 MB, and nothing in Folio
+            // converts with them (TextMate highlighting only runs regular expressions on UTF-16 text).
+            excludes += "tables/Transcoder_*"
+        }
     }
 
     // No Google-encrypted dependency report in the APK: it's opaque to users and F-Droid rejects it.
@@ -170,6 +186,9 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.aboutlibraries.compose.m3)
     implementation(libs.pdfium)
+    // Fills form boxes and writes the result of Fill and sign. Bouncy Castle is only for PDFs locked to a certificate.
+    implementation(libs.pdfbox) { exclude(group = "org.bouncycastle") }
+    implementation(libs.pdfium.core) // already part of the library above; needed by name for PdfInternals
     implementation(libs.mammoth)
     implementation(platform(libs.sora.bom))
     implementation(libs.sora.editor)

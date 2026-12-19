@@ -53,6 +53,7 @@ import com.folio.app.core.model.fileSubtitle
 import com.folio.app.core.viewer.FormatViewer
 import com.folio.app.core.viewer.LocalViewerActions
 import com.folio.app.core.viewer.ViewerError
+import com.folio.app.core.viewer.whyNotShown
 import com.folio.app.core.viewer.ViewerState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -77,7 +78,7 @@ object ArchiveViewer : FormatViewer {
             result == null -> LoadingSkeleton(modifier)
             result.isFailure -> ViewerError(
                 if (result.exceptionOrNull() is PasswordProtectedException) "Password-protected ZIPs are coming soon."
-                else "This file looks damaged, so Folio can't show it.",
+                else whyNotShown(result.exceptionOrNull()),
                 modifier,
             )
             else -> {
@@ -150,7 +151,7 @@ private fun Browser(file: OpenedFile, archive: ZipArchive, modifier: Modifier) {
                         onClick = { path = path + sub.name },
                     )
                 }
-                items(folder.files, key = { "f/" + it.entryName }) { item ->
+                itemsIndexed(folder.files, key = { i, it -> "f/$i/${it.entryName}" }) { _, item -> // a ZIP may hold one name twice
                     val format = FormatInfo.describe("", MimeSniffer.extensionOf(item.displayName))
                     FileRow(
                         name = item.displayName,

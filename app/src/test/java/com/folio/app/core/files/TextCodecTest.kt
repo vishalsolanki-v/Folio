@@ -49,4 +49,28 @@ class TextCodecTest {
         assertFalse(doc.editable)
         assertEquals("café crème", doc.text)
     }
+
+    @Test fun oneBadByteDoesNotGarbleHindi() {
+        val text = "यह हिंदी में लिखा है।\n".repeat(4)
+        val doc = TextCodec.decode(text.toByteArray() + 0xE9.toByte() + text.toByteArray())
+        assertFalse(doc.editable)
+        assertFalse(doc.guessed)
+        assertEquals(text + "\uFFFD" + text, doc.text)
+    }
+
+    @Test fun textCutInTheMiddleOfACharacterStaysReadable() {
+        val bytes = "नमस्ते दुनिया ".repeat(10).toByteArray()
+        val doc = TextCodec.decode(bytes.copyOf(bytes.size - 3)) // inside a letter
+        assertTrue(doc.text.startsWith("नमस्ते दुनिया नमस्ते"))
+        val utf16 = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + "नमस्ते".toByteArray(Charsets.UTF_16LE)
+        assertTrue(TextCodec.decode(utf16.copyOf(utf16.size - 1)).text.startsWith("नमस्"))
+    }
+
+    @Test fun otherEncodingsAreSaidToBeGuesses() {
+        for ((name, text) in listOf("windows-1251" to "Привет, мир. Это текст.", "Shift_JIS" to "日本語の文章です。", "GBK" to "这是一个中文文件。")) {
+            val doc = TextCodec.decode(text.toByteArray(java.nio.charset.Charset.forName(name)))
+            assertTrue(name, doc.guessed)
+            assertFalse(name, doc.editable)
+        }
+    }
 }

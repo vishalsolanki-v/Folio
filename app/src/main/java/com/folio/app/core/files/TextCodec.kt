@@ -25,6 +25,8 @@ object TextCodec {
         val lineSeparator: String,
         /** False when the bytes aren't valid in any encoding we can write back exactly (shown read-only). */
         val editable: Boolean,
+        /** The encoding is a guess, so letters outside English may be wrong. */
+        val guessed: Boolean = false,
     )
 
     private val windows1252: Charset = Charset.forName("windows-1252")
@@ -42,9 +44,30 @@ object TextCodec {
         }
         if (strict != null) return TextDoc(strict, bom.charset, bom, dominantSeparator(strict), editable = true)
 
+        // One bad byte, or a character cut in half, in text that is otherwise clearly UTF-8 or UTF-16: only that is lost.
+        if (bom != Bom.None || mostlyUtf8(bytes)) {
+            val readable = String(bytes, bom.bytes.size, bytes.size - bom.bytes.size, bom.charset)
+            return TextDoc(readable, bom.charset, bom, dominantSeparator(readable), editable = false)
+        }
+
         // Not valid UTF-8/16: show it as windows-1252 (covers Latin-1) but never write it back.
         val lenient = String(bytes, windows1252)
-        return TextDoc(lenient, windows1252, Bom.None, dominantSeparator(lenient), editable = false)
+        return TextDoc(lenient, windows1252, Bom.None, dominantSeparator(lenient), editable = false, guessed = true)
+    }
+
+    /** More whole multi-byte characters than broken ones. Other encodings hardly ever form valid ones by chance. */
+    private fun mostlyUtf8(bytes: ByteArray): Boolean {
+        var whole = 0
+        var broken = 0
+        var i = 0
+        while (i < bytes.size) {
+            val b = bytes[i].toInt() and 0xFF
+            val more = when { b < 0x80 -> 0; b in 0xC2..0xDF -> 1; b in 0xE0..0xEF -> 2; b in 0xF0..0xF4 -> 3; else -> -1 }
+            if (more > 0 && i + more < bytes.size && (1..more).all { bytes[i + it].toInt() and 0xC0 == 0x80 }) { whole++; i += more }
+            else if (more != 0) broken++
+            i++
+        }
+        return whole > broken * 4
     }
 
     fun encode(doc: TextDoc, text: String): ByteArray {

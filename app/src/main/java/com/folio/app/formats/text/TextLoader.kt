@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 
 /** Text for display. [doc] is null when only part of the file was read (it can't be saved back then). */
-class LoadedText(val text: String, val doc: TextCodec.TextDoc?, val truncated: Boolean)
+class LoadedText(val text: String, val doc: TextCodec.TextDoc?, val truncated: Boolean, val guessed: Boolean = doc?.guessed == true)
 
 object TextLoader {
     const val WINDOW_BYTES = 5L * 1024 * 1024
@@ -37,7 +37,7 @@ object TextLoader {
             var cut = window.indexOfLast { it == '\n'.code.toByte() } + 1
             if (cut > 0 && window.size > 1 && window[0] == 0xFF.toByte() && window[1] == 0xFE.toByte()) cut++
             val part = TextCodec.decode(if (cut in 1..window.size) window.copyOf(cut) else window)
-            LoadedText(part.text, null, truncated = true)
+            LoadedText(part.text, null, truncated = true, guessed = part.guessed)
         }
     }
 }

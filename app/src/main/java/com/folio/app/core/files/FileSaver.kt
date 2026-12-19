@@ -30,8 +30,14 @@ sealed interface SaveResult {
  */
 object FileSaver {
     const val MAX_BACKUP_BYTES = 50L * 1024 * 1024
+    private const val BUFFER = 64 * 1024
 
-    fun overwrite(target: SaveTarget, content: ByteArray, workDir: File): SaveResult {
+    fun overwrite(target: SaveTarget, content: ByteArray, workDir: File): SaveResult = overwrite(target, { content.inputStream() }, workDir)
+
+    /** For results too big to hold in memory. */
+    fun overwrite(target: SaveTarget, content: File, workDir: File): SaveResult = overwrite(target, { content.inputStream() }, workDir)
+
+    private fun overwrite(target: SaveTarget, content: () -> InputStream, workDir: File): SaveResult {
         workDir.mkdirs()
         val backup = File(workDir, "${UUID.randomUUID()}.bak")
         try {
@@ -43,12 +49,14 @@ object FileSaver {
 
         var truncated = false
         try {
-            target.openWriteTruncate().use { out ->
-                truncated = true
-                out.write(content)
-                out.flush()
+            content().use { input -> // opened first: if it is gone, the target must not be emptied
+                target.openWriteTruncate().use { out ->
+                    truncated = true
+                    input.copyTo(out, BUFFER)
+                    out.flush()
+                }
             }
-            if (!target.openRead().use { sameContent(it, content) }) throw IOException("File content differs after saving")
+            if (!sameContent(target, content)) throw IOException("File content differs after saving")
             backup.delete()
             return SaveResult.Saved
         } catch (e: Exception) {
@@ -63,15 +71,14 @@ object FileSaver {
     }
 
     private fun restore(target: SaveTarget, backup: File): Boolean = try {
-        val original = backup.readBytes()
-        target.openWriteTruncate().use { it.write(original); it.flush() }
-        target.openRead().use { sameContent(it, original) }
+        target.openWriteTruncate().use { out -> backup.inputStream().use { it.copyTo(out, BUFFER) }; out.flush() }
+        sameContent(target) { backup.inputStream() }
     } catch (_: Exception) {
         false
     }
 
     private fun copyLimited(input: InputStream, output: OutputStream, limit: Long) {
-        val buffer = ByteArray(64 * 1024)
+        val buffer = ByteArray(BUFFER)
         var total = 0L
         while (true) {
             val n = input.read(buffer)
@@ -82,15 +89,29 @@ object FileSaver {
         }
     }
 
-    private fun sameContent(input: InputStream, expected: ByteArray): Boolean {
-        val buffer = ByteArray(64 * 1024)
-        var offset = 0
-        while (true) {
-            val n = input.read(buffer)
-            if (n < 0) return offset == expected.size
-            if (offset + n > expected.size) return false
-            for (i in 0 until n) if (buffer[i] != expected[offset + i]) return false
-            offset += n
+    private fun sameContent(target: SaveTarget, expected: () -> InputStream): Boolean =
+        target.openRead().use { saved ->
+            expected().use { wanted ->
+                val a = ByteArray(BUFFER)
+                val b = ByteArray(BUFFER)
+                var size: Int
+                do {
+                    size = fill(wanted, a)
+                    if (fill(saved, b) != size) return false
+                    for (i in 0 until size) if (a[i] != b[i]) return false
+                } while (size == BUFFER)
+                true
+            }
         }
+
+    /** Reads until [buffer] is full or the input ends; a single read may return less. */
+    private fun fill(input: InputStream, buffer: ByteArray): Int {
+        var size = 0
+        while (size < buffer.size) {
+            val n = input.read(buffer, size, buffer.size - size)
+            if (n < 0) break
+            size += n
+        }
+        return size
     }
 }

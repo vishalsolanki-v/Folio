@@ -10,6 +10,7 @@ import java.io.StringReader
 /** Checks JSON and XML before saving (plan §2.4). Null = fine or not checked (YAML, TOML in v1.0). */
 object Validation {
     fun check(text: String, extension: String, mime: String): String? = when {
+        extension == "jsonc" -> null // JSON with comments, which the parser would call an error
         extension in setOf("json", "geojson") || mime == "application/json" -> json(text)
         extension in setOf("xml", "plist", "svg") || mime == "application/xml" -> xml(text)
         else -> null

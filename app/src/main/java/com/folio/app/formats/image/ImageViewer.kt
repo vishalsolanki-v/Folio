@@ -1,5 +1,17 @@
 package com.folio.app.formats.image
 
+import java.io.FileInputStream
+import me.saket.telephoto.zoomable.zoomable
+import me.saket.telephoto.zoomable.rememberZoomableState
+import com.folio.app.core.designsystem.Spacing
+import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -62,16 +74,41 @@ object ImageViewer : FormatViewer {
             ImageRequest.Builder(context).data(file.uri).listener(onError = { _, _ -> failed = true }).build()
         }
         val backdrop = if (LocalFolioDark.current) Color(0xFF0F0F0E) else Color(0xFFF3F1EC)
+        // The zoom library reads a large photo in tiles, and crashes on a tile that the file no longer has.
+        val whole by produceState<Boolean?>(null, file.uri) { value = withContext(Dispatchers.IO) { isWhole(context, file) } }
         Box(modifier.background(backdrop)) {
-            ZoomableAsyncImage(
-                model = request,
-                contentDescription = file.name,
-                imageLoader = appContainer().imageLoader,
-                modifier = Modifier.fillMaxSize(),
-                onClick = { onTap() },
-            )
+            when (whole) {
+                null -> Unit
+                true -> ZoomableAsyncImage(
+                    model = request,
+                    contentDescription = file.name,
+                    imageLoader = appContainer().imageLoader,
+                    modifier = Modifier.fillMaxSize(),
+                    onClick = { onTap() },
+                )
+                false -> {
+                    AsyncImage(
+                        model = request,
+                        contentDescription = file.name,
+                        imageLoader = appContainer().imageLoader,
+                        modifier = Modifier.fillMaxSize().zoomable(rememberZoomableState(), onClick = { onTap() }),
+                    )
+                    Text(
+                        "Part of this image is missing. It may not have finished downloading.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .navigationBarsPadding().padding(horizontal = Spacing.screen, vertical = Spacing.sm),
+                    )
+                }
+            }
         }
     }
+
+    /** False when the end of the picture isn't there. */
+    private fun isWhole(context: Context, file: OpenedFile): Boolean = runCatching {
+        context.contentResolver.openFileDescriptor(file.uri, "r")?.use { PictureEnd.isThere(FileInputStream(it.fileDescriptor).channel) }
+    }.getOrNull() ?: true
 
     /** Dimensions plus EXIF date and camera when present, for the File info sheet. */
     private suspend fun imageInfo(context: Context, file: OpenedFile): Map<String, String> = withContext(Dispatchers.IO) {

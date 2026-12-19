@@ -88,8 +88,9 @@ fun SheetGrid(sheet: SheetData, current: CellPos?, modifier: Modifier = Modifier
     val totalWidth = starts.last()
     val rowNumberWidth = (24 + 9 * sheet.rows.size.toString().length).dp * scale
     var opened by remember { mutableStateOf<String?>(null) }
-    val listState = remember(sheet) { LazyListState() }
-    var offsetX by remember(sheet) { mutableFloatStateOf(0f) }
+    // By name: the same sheet comes twice, first its beginning and then all of it, and must not jump back.
+    val listState = remember(sheet.name) { LazyListState() }
+    var offsetX by remember(sheet.name) { mutableFloatStateOf(0f) }
     val line = MaterialTheme.colorScheme.outlineVariant
     val headerColor = MaterialTheme.colorScheme.surfaceContainer
     val accent = MaterialTheme.colorScheme.tertiary

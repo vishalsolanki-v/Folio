@@ -1,14 +1,18 @@
 package com.folio.app.feature.viewer
 
+import com.folio.app.formats.pdf.PdfPasswords
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.folio.app.AppContainer
+import com.folio.app.core.data.Bookmark
 import com.folio.app.core.data.RecentFile
+import com.folio.app.core.files.FileKey
 import com.folio.app.core.files.LocalCopies
 import com.folio.app.core.files.Sharing
 import com.folio.app.core.files.UriAccess
@@ -19,11 +23,19 @@ import com.folio.app.core.viewer.FormatViewer
 import com.folio.app.core.viewer.ViewerState
 import com.folio.app.navigation.Viewer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -39,14 +51,20 @@ sealed interface ViewerUiState {
  * Resolves the file, picks its viewer and records it in Recents (plan §4.7). When the original can't be read any
  * more, shows the private copy instead, still recorded under the original URI so Recents keeps one row.
  */
-class ViewerViewModel(private val container: AppContainer, handle: SavedStateHandle) : ViewModel() {
+class ViewerViewModel(private val container: AppContainer, private val handle: SavedStateHandle) : ViewModel() {
     companion object {
         const val RELOAD_KEY = "reload"
+        private const val RENAMED_KEY = "renamedUri"
+        /** The Recents row this screen shows, when that isn't the URI it was opened with. */
+        const val RECENT_KEY = "recentUri"
     }
 
     val route = handle.toRoute<Viewer>()
-    private val activeUri = MutableStateFlow(route.uri)
+    /** The route's URI, or the new one after a rename here (saved, so a restored screen doesn't look for the old name). */
+    private val activeUri = MutableStateFlow(handle[RENAMED_KEY] ?: route.uri)
     val currentUri: StateFlow<String> = activeUri
+    /** The Recents row for this file; another URI when Recents already had it with lasting access (Library.recordOpen). */
+    private val recentUri = MutableStateFlow(activeUri.value)
     val viewerState = ViewerState()
 
     /** Bumped by the editor after a save (via this entry's saved state) so the content reloads. */
@@ -62,22 +80,75 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
     private val _renameCompleted = MutableStateFlow(0)
     val renameCompleted: StateFlow<Int> = _renameCompleted
 
-    val pinned: StateFlow<Boolean> = combine(container.library.observeRecents(), activeUri) { rows, uri ->
+    val pinned: StateFlow<Boolean> = combine(container.library.observeRecents(), recentUri) { rows, uri ->
         rows.any { it.uri == uri && it.pinned }
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Stands for this file's content (FileKey); null until known, or when the file can't have bookmarks. */
+    private val fileKey = MutableStateFlow<String?>(null)
+    val canBookmark: StateFlow<Boolean> = fileKey.map { it != null }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    /** The place in the database as far as this screen knows; only a change from it is written. */
+    private var savedPage = 0
+    /** The page and page count on the Recents row as far as this screen knows; null until the file is in Recents. */
+    private var recentPlace: Pair<Int, Int>? = null
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val bookmarks: StateFlow<List<Bookmark>> = fileKey.flatMapLatest { key -> if (key == null) flowOf(emptyList()) else container.reading.bookmarks(key) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Whether "Open as text" can be offered (only once a text viewer exists). */
     val canOpenAsText: Boolean get() = !route.asText && container.viewerRegistry.hasViewerFor(FileFamily.TEXT)
 
     init {
         viewModelScope.launch { open() }
+        viewModelScope.launch {
+            val key = fileKey.filterNotNull().first()
+            if (route.record) snapshotFlow { viewerState.page }.collectLatest { page ->
+                delay(1_000) // not every page of a quick scroll
+                if (page == savedPage) return@collectLatest
+                savedPage = page
+                container.reading.setLastPage(key, page)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        val key = fileKey.value
+        // Only a change: an older screen of the same file, closed later, must not put its own place back.
+        if (key != null && route.record && viewerState.page != savedPage) container.reading.keepLastPage(key, viewerState.page)
+        val place = viewerState.page to viewerState.pageCount
+        if (recentPlace != null && place.second > 0 && place != recentPlace) {
+            val uri = recentUri.value
+            container.scope.launch { container.library.setPlace(uri, place.first, place.second) }
+        }
+    }
+
+    /** Returns the removed bookmark, or null after adding one. */
+    suspend fun toggleBookmark(page: Int): Bookmark? = fileKey.value?.let { container.reading.toggleBookmark(it, page) }
+    fun nameBookmark(bookmark: Bookmark, name: String) = withKey { container.reading.nameBookmark(it, bookmark.page, name) }
+    fun removeBookmark(bookmark: Bookmark) = withKey { container.reading.removeBookmark(it, bookmark.page) }
+    fun restoreBookmark(bookmark: Bookmark) = withKey { container.reading.restoreBookmark(bookmark) }
+
+    private fun withKey(action: suspend (String) -> Unit) {
+        val key = fileKey.value ?: return
+        viewModelScope.launch { action(key) }
+    }
+
+    /** Files with pages open where they were left. Read before the content shows, so it doesn't jump. */
+    private suspend fun findPlace(file: OpenedFile) {
+        if (file.family != FileFamily.PDF && file.family != FileFamily.SLIDES) return
+        val key = withContext(Dispatchers.IO) { FileKey.of(container.context, file.uri) } ?: return
+        val page = if (route.record) container.reading.lastPage(key) ?: 0 else 0
+        viewerState.resumed = page > 0
+        viewerState.page = page
+        savedPage = page
+        fileKey.value = key
     }
 
     private suspend fun open() {
         viewerState.paper = container.settings.settings.first().paper
-        val uri = Uri.parse(route.uri)
-        val found = container.fileResolver.resolveOrCopy(route.uri, container.localCopies, route.mimeHint, route.source)
+        val uri = Uri.parse(activeUri.value)
+        val found = container.fileResolver.resolveOrCopy(activeUri.value, container.localCopies, route.mimeHint, route.source)
         if (found == null) {
             _state.value = ViewerUiState.Unavailable(
                 if (uri.scheme == ContentResolver.SCHEME_FILE && route.source != null) {
@@ -91,14 +162,29 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
         val (resolved, fromCopy) = found
         val file = if (route.asText) resolved.copy(family = FileFamily.TEXT) else resolved
         _canRename.value = withContext(Dispatchers.IO) { UriAccess.canRename(container.context, file.uri) }
+        findPlace(file)
         _state.value = ViewerUiState.Ready(file, container.viewerRegistry.forFile(file))
-        if (route.record) record(file, fromCopy)
+        if (route.record) {
+            record(file, fromCopy)
+            followPlace()
+        }
     }
 
-    fun togglePin() = viewModelScope.launch { container.library.setPinned(activeUri.value, !pinned.value) }
+    /** Keeps the page on the Recents row, which the Continue reading widget shows. Runs while the screen is open. */
+    private suspend fun followPlace() {
+        recentPlace = 0 to 0
+        snapshotFlow { viewerState.page to viewerState.pageCount }.collectLatest { place ->
+            if (place.second == 0 || place == recentPlace) return@collectLatest
+            delay(1_000) // not every page of a quick scroll
+            container.library.setPlace(recentUri.value, place.first, place.second)
+            recentPlace = place
+        }
+    }
+
+    fun togglePin() = viewModelScope.launch { container.library.setPinned(recentUri.value, !pinned.value) }
 
     fun removeFromRecents(done: () -> Unit) = viewModelScope.launch {
-        container.library.remove(activeUri.value)
+        container.library.remove(recentUri.value)
         done()
     }
 
@@ -106,7 +192,6 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
         val s = (_state.value as? ViewerUiState.Ready) ?: return@launch
         _renameError.value = null
         val safeName = LocalCopies.safeName(newName)
-        val oldUri = activeUri.value
         val oldFileUri = s.file.uri
         val newUri = withContext(Dispatchers.IO) { Sharing.renameFile(container.context, oldFileUri, safeName) }
         if (newUri == null) {
@@ -115,8 +200,13 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
         }
         val actualName = withContext(Dispatchers.IO) { Sharing.displayName(container.context, newUri) }
             ?.takeIf { it.isNotBlank() } ?: safeName
-        container.library.rename(oldUri, actualName, newUri.toString())
+        val persisted = withContext(Dispatchers.IO) { UriAccess.isPersisted(container.context, newUri) }
+        container.library.rename(recentUri.value, actualName, newUri.toString(), persisted)
+        PdfPasswords.move(activeUri.value, newUri.toString())
+        handle[RENAMED_KEY] = newUri.toString()
         activeUri.value = newUri.toString()
+        recentUri.value = newUri.toString()
+        handle[RECENT_KEY] = newUri.toString()
         val updatedFile = s.file.copy(name = actualName, uri = newUri)
         _state.value = s.copy(file = updatedFile)
         _canRename.value = withContext(Dispatchers.IO) { UriAccess.canRename(container.context, newUri) }
@@ -132,22 +222,26 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
         }.getOrNull()?.takeIf { it > 0 }
     }
 
-    private suspend fun record(file: OpenedFile, fromCopy: Boolean) = withContext(Dispatchers.IO) {
+    /** Finishes even if the user goes back at once, so a kept copy always has its Recents row. */
+    private suspend fun record(file: OpenedFile, fromCopy: Boolean) = withContext(Dispatchers.IO + NonCancellable) {
         val context = container.context
-        val uri = Uri.parse(route.uri)
+        val key = activeUri.value
+        val uri = Uri.parse(key)
         val persisted = !fromCopy && UriAccess.isPersisted(context, uri)
+        val settings = container.settings.settings.first()
+        val maxBytes = container.localCopies.allowance(LocalCopies.fileBytes(settings.copiesLimitMb))
         val copyPath = when {
-            fromCopy -> container.localCopies.find(route.uri)?.path
+            fromCopy -> container.localCopies.find(key)?.path
             persisted || UriAccess.isInsideTree(uri) || uri.scheme != ContentResolver.SCHEME_CONTENT -> null
-            !container.settings.settings.first().keepCopies -> null
-            file.sizeBytes > LocalCopies.MAX_FILE_BYTES -> null
+            !settings.keepCopies -> null
+            file.sizeBytes > maxBytes -> null
             else -> runCatching {
-                context.contentResolver.openInputStream(uri)?.use { container.localCopies.store(route.uri, file.name, it) }?.path
+                context.contentResolver.openInputStream(uri)?.use { container.localCopies.store(key, file.name, it, maxBytes) }?.path
             }.getOrNull()
         }
-        container.library.recordOpen(
+        recentUri.value = container.library.recordOpen(
             RecentFile(
-                uri = route.uri,
+                uri = key,
                 name = file.name,
                 mime = file.mime,
                 family = file.family.name,
@@ -158,5 +252,6 @@ class ViewerViewModel(private val container: AppContainer, handle: SavedStateHan
                 persisted = persisted,
             ),
         )
+        handle[RECENT_KEY] = recentUri.value
     }
 }

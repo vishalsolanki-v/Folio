@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.StrictMode
 import com.folio.app.core.files.CacheCleaner
 import dalvik.system.ZipPathValidator
+import kotlinx.coroutines.launch
 import kotlin.concurrent.thread
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +27,9 @@ class FolioApp : Application() {
         // Android 14+ rejects a whole ZIP if any entry name contains "..". Folio lists such archives and refuses only
         // those entries itself (ZipSafety), so it opts out of the platform check.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ZipPathValidator.clearCallback()
-        thread(name = "folio-cache-clean", priority = Thread.MIN_PRIORITY) { CacheCleaner.clean(cacheDir) }
+        container.scope.launch { container.homeScreen.follow() } // off the main thread: it opens the database
+        val started = System.currentTimeMillis()
+        thread(name = "folio-cache-clean", priority = Thread.MIN_PRIORITY) { CacheCleaner.clean(cacheDir, started) }
     }
 }
 

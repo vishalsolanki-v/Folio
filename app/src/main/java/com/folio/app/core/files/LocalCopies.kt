@@ -11,8 +11,16 @@ import java.security.MessageDigest
  */
 class LocalCopies(private val root: File) {
     companion object {
-        const val MAX_FILE_BYTES = 25L * 1024 * 1024
-        const val MAX_TOTAL_BYTES = 300L * 1024 * 1024
+        private const val MB = 1024L * 1024
+        const val MAX_FILE_BYTES = 25 * MB
+        const val MAX_TOTAL_BYTES = 300 * MB
+        /** Folio never fills the phone: copies stop when this little space would be left. */
+        private const val KEEP_FREE_BYTES = 500 * MB
+
+        fun totalBytes(limitMb: Int): Long = limitMb * MB
+
+        /** Biggest single file worth keeping: a quarter of the space, so one file can't push out all the others. */
+        fun fileBytes(limitMb: Int): Long = maxOf(MAX_FILE_BYTES, totalBytes(limitMb) / 4)
 
         fun keyHash(key: String): String =
             MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -71,13 +79,32 @@ class LocalCopies(private val root: File) {
             dir.setLastModified(System.currentTimeMillis())
             return file
         } catch (_: IOException) {
-            dir.deleteRecursively()
+            temp.delete()
+            dir.delete() // only when empty: an earlier good copy stays
             return null
         }
     }
 
     fun find(key: String): File? =
         File(root, keyHash(key)).listFiles()?.firstOrNull { it.isFile && it.name != ".partial" }
+
+    /** Hands the copy kept for [fromKey] over to [toKey] as [name], replacing any copy there. Null if there is none. */
+    fun move(fromKey: String, toKey: String, name: String): File? {
+        val from = find(fromKey) ?: return null
+        val dir = File(root, keyHash(toKey)).apply { deleteRecursively() }
+        if (!from.parentFile!!.renameTo(dir)) return null
+        val moved = File(dir, from.name)
+        val renamed = File(dir, safeName(name))
+        return if (moved.renameTo(renamed)) renamed else moved
+    }
+
+    /** How big one more copy may be: [wanted], or less when the phone is nearly full. */
+    fun allowance(wanted: Long): Long {
+        val volume = generateSequence(root) { it.parentFile }.firstOrNull { it.exists() } ?: return wanted
+        return minOf(wanted, volume.usableSpace - KEEP_FREE_BYTES).coerceAtLeast(0)
+    }
+
+    fun usedBytes(): Long = sizeOf(root)
 
     /** Marks a copy as just used so eviction keeps it longer. */
     fun touch(key: String) {

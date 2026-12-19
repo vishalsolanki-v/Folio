@@ -19,19 +19,21 @@ object HtmlTemplates {
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 html { background: #FFFFFF; color: #1A1A1A; }
-body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.6; max-width: 820px; margin: 0 auto; padding: 24px 20px 64px; overflow-wrap: break-word; }
-h1, h2, h3, h4, h5, h6 { line-height: 1.3; font-weight: 600; margin: 1.4em 0 0.5em; color: #111111; }
-h1 { font-size: 28px; } h1.title { font-size: 32px; margin-top: 0.4em; } h2 { font-size: 23px; } h3 { font-size: 19px; } h4, h5, h6 { font-size: 16px; }
-p { margin: 0 0 0.9em; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; max-width: 820px; margin: 0 auto; padding: 0 16px 32px; overflow-wrap: break-word; }
+h1, h2, h3, h4, h5, h6 { line-height: 1.3; font-weight: 600; margin: 0.9em 0 0.35em; color: #111111; }
+h1 { font-size: 28px; } h1.title { font-size: 32px; } h2 { font-size: 23px; } h3 { font-size: 19px; } h4, h5, h6 { font-size: 16px; }
+p { margin: 0 0 0.65em; }
+ul, ol { margin: 0 0 0.65em; padding-left: 24px; }
+body > :first-child { margin-top: 0; }
 a { color: #0969DA; text-decoration: underline; }
 img { max-width: 100%; height: auto; }
-table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; margin: 1.2em 0; border: 1px solid #D0D7DE; }
-td, th { border: 1px solid #D0D7DE; padding: 8px 12px; vertical-align: top; }
+table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; margin: 0.8em 0; }
+td, th { border: 1px solid #D0D7DE; padding: 6px 10px; vertical-align: top; }
 th { background: #F6F8FA; font-weight: 600; }
 td p, th p { margin: 0; }
-blockquote { margin: 1em 0; padding-left: 14px; border-left: 3px solid #D0D7DE; color: #57609A; }
+blockquote { margin: 0.7em 0; padding-left: 14px; border-left: 3px solid #D0D7DE; color: #57609A; }
 pre, code { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; background: #F6F8FA; border-radius: 4px; padding: 2px 5px; font-size: 85%; }
-hr { border: 0; border-top: 1px solid #D0D7DE; margin: 2em 0; }
+hr { border: 0; border-top: 1px solid #D0D7DE; margin: 1.2em 0; }
 ${readingColours(paper, appIsDark)}
 </style></head><body>$bodyHtml</body></html>"""
 
@@ -43,7 +45,7 @@ ${readingColours(paper, appIsDark)}
 h1, h2, h3, h4, h5, h6, blockquote { color: ${css(ink)}; }
 a { color: ${css(ink)}; }
 th, pre, code { background: ${css(ink, 0.06f)}; }
-table, td, th, hr, blockquote { border-color: ${css(ink, 0.18f)}; }"""
+td, th, hr, blockquote { border-color: ${css(ink, 0.18f)}; }"""
     }
 
     /**
