@@ -1,26 +1,38 @@
 package com.folio.app.feature.tools
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.folio.app.core.fill.Box
 import com.folio.app.core.fill.FieldKind
 import com.folio.app.core.fill.FillDraft
 import com.folio.app.core.fill.FormField
+import com.folio.app.core.fill.InkSignature
 import com.folio.app.core.fill.ItemPainter
 import com.folio.app.core.fill.PageGeometry
+import com.folio.app.core.fill.Pen
+import com.folio.app.core.fill.Signature
 import com.folio.app.core.fill.TextItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -91,7 +103,10 @@ class FillSignScreenTest {
 
     @Test fun toolsPagesAndSelectionShowTheRightButtons() {
         show()
-        for (label in listOf("Text", "Tick", "Date", "Sign")) rule.onNodeWithText(label).assertIsDisplayed()
+        val right = rule.onRoot().getUnclippedBoundsInRoot().right
+        for (label in listOf("Text", "Tick", "Date", "Sign")) {
+            assertTrue("$label is cut off", rule.onNodeWithText(label).assertIsDisplayed().getUnclippedBoundsInRoot().right <= right)
+        }
         rule.onNodeWithText("Tap a blue box to fill it, or add text, ticks, the date and your signature anywhere.").assertIsDisplayed()
         rule.onNodeWithText("Tick").performClick()
         assertEquals(listOf(Placing.Tick), placed)
@@ -108,5 +123,32 @@ class FillSignScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("Tap each place for a tick.").assertIsDisplayed()
         rule.onNodeWithText("This PDF has a digital signature", substring = true).assertIsDisplayed()
+    }
+
+    /** On a 360dp phone with large text, "Use" was squeezed to a strip without a label. */
+    @Test fun theSignatureWindowKeepsItsButtonsReadable() {
+        var chosen: Signature? = null
+        var scale by mutableStateOf(1f)
+        rule.setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, scale)) {
+                SignaturePad(ItemPainter { null }, Pen.Black, {}, { null }, { null }, { s, _ -> chosen = s }, {})
+            }
+        }
+        val area = rule.onNodeWithContentDescription("Signing area", substring = true)
+        val before = area.getUnclippedBoundsInRoot()
+        area.performTouchInput { swipe(Offset(width * 0.2f, height * 0.7f), Offset(width * 0.8f, height * 0.3f)) }
+        rule.waitForIdle()
+        assertEquals(before, area.getUnclippedBoundsInRoot()) // the paper stays put under the finger
+        for (size in listOf(1f, 1.5f)) {
+            scale = size
+            rule.waitForIdle()
+            for (label in listOf("Use a photo", "Clear", "Cancel", "Use")) {
+                val b = rule.onNodeWithText(label).performScrollTo().getUnclippedBoundsInRoot()
+                assertTrue("$label at $size is ${b.width} x ${b.height}", b.width >= 48.dp && b.height < 72.dp)
+            }
+        }
+        rule.onNodeWithText("Use").performClick()
+        assertTrue(chosen is InkSignature)
     }
 }

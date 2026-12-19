@@ -53,6 +53,9 @@ import kotlin.math.roundToInt
 
 private const val MAX_ZOOM = 5f
 
+/** Marks form boxes and the selected item. The paper is white in both themes, so this is not a theme colour. */
+private val PaperBlue = Color(0xFF2563EB)
+
 /** How the page sits in its area: [fit] pixels per point at zoom 1, its top-left corner at [origin]. */
 private data class Placement(val fit: Float, val origin: Offset, val areaW: Float, val areaH: Float)
 
@@ -74,7 +77,7 @@ internal fun FillPage(
     val g = state.pages[state.page]
     val density = LocalDensity.current
     val slop = LocalViewConfiguration.current.touchSlop
-    val highlight = MaterialTheme.colorScheme.primary
+    val highlight = PaperBlue
     BoxWithConstraints(
         modifier
             .clipToBounds()

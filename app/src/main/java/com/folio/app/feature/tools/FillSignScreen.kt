@@ -3,12 +3,13 @@ package com.folio.app.feature.tools
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -272,14 +272,11 @@ private fun FillBar(
                     )
                     PillButton(if (state.placing == Placing.Tick) "Done" else "Cancel", onStopPlacing, style = if (state.placing == Placing.Tick) PillStyle.Filled else PillStyle.Outline)
                 }
-                else -> Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.screen),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                ) {
-                    PillButton("Text", { onPlace(Placing.Text) }, style = PillStyle.Tonal, icon = R.drawable.ic_text_fields, enabled = !state.working)
-                    PillButton("Tick", { onPlace(Placing.Tick) }, style = PillStyle.Tonal, icon = R.drawable.ic_check, enabled = !state.working)
-                    PillButton("Date", { onPlace(Placing.Date) }, style = PillStyle.Tonal, icon = R.drawable.ic_event, enabled = !state.working)
-                    PillButton("Sign", { onPlace(Placing.Sign) }, style = PillStyle.Tonal, icon = R.drawable.ic_signature, enabled = !state.working)
+                else -> Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.screen), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    ToolButton("Text", R.drawable.ic_text_fields, !state.working) { onPlace(Placing.Text) }
+                    ToolButton("Tick", R.drawable.ic_check, !state.working) { onPlace(Placing.Tick) }
+                    ToolButton("Date", R.drawable.ic_event, !state.working) { onPlace(Placing.Date) }
+                    ToolButton("Sign", R.drawable.ic_signature, !state.working) { onPlace(Placing.Sign) }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -297,6 +294,28 @@ private fun FillBar(
                     enabled = !state.draft.isEmpty && !state.working,
                 )
             }
+        }
+    }
+}
+
+/** Icon above label, all the same width, so that the four tools always fit. */
+@Composable
+private fun RowScope.ToolButton(label: String, @DrawableRes icon: Int, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.weight(1f),
+        enabled = enabled,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.38f),
+    ) {
+        Column(
+            Modifier.heightIn(min = 56.dp).padding(vertical = Spacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }

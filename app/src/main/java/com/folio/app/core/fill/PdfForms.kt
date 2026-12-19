@@ -22,6 +22,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTerminalField
@@ -147,22 +148,27 @@ object PdfForms {
                 for ((name, value) in draft.fields) {
                     val field = form.getField(name) as? PDTerminalField ?: continue
                     if (field.isReadOnly) continue
+                    var written = true
                     try {
                         when (field) {
                             is PDTextField -> field.value = value
                             is PDCheckBox -> if (value == FormField.OFF) field.unCheck() else field.value = value
                             is PDRadioButton -> field.value = value
+                            is PDComboBox -> written = choose(field, value)
                             is PDChoice -> field.setValue(value)
                         }
                     } catch (_: Exception) {
                         if (field !is PDTextField) { skipped++; continue } // one odd box mustn't sink the whole save
                         runCatching { field.value = "" }
+                        written = false
+                    }
+                    if (!written) {
                         // The text goes on the page instead, and widgets are painted after the page: an empty look
                         // keeps the box from covering it.
                         for (widget in field.widgets) widget.appearance = PDAppearanceDictionary().apply {
                             normalAppearance = PDAppearanceEntry(PDAppearanceStream(doc).apply { bBox = widget.rectangle ?: PDRectangle(1f, 1f) }.cosObject)
                         }
-                        fields.filter { it.name == name }.forEach { overText += it to value }
+                        fields.filter { it.name == name }.forEach { overText += it to it.shown(value) }
                     }
                 }
                 // A viewer that remade the looks would undo the empty ones above. Only then: other forms may rely on it.
@@ -206,6 +212,27 @@ object PdfForms {
                 drawn.close()
             }
         }
+
+    /**
+     * Picks [value] in a drop-down list. pdfbox would draw the stored value ("MH") where people expect the label
+     * ("Maharashtra"), so the label is drawn while it stands in for the value. False when the box's font can't write it.
+     */
+    private fun choose(field: PDComboBox, value: String): Boolean {
+        val label = field.optionsDisplayValues.getOrNull(field.optionsExportValues.indexOf(value))
+        if (label == null) { field.setValue(value); return true }
+        val dict = field.cosObject
+        val options = dict.getItem(COSName.OPT)
+        return try {
+            field.setOptions(field.optionsDisplayValues)
+            field.setValue(label)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            dict.setItem(COSName.OPT, options)
+            dict.setString(COSName.V, value)
+        }
+    }
 
     /** The usual "Helv" font, for forms that type with it but forgot to include it. */
     private fun giveDefaultFont(form: PDAcroForm) {

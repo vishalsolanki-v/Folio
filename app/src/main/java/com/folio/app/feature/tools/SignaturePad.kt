@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -171,7 +172,14 @@ internal fun SignaturePad(
                     }
                 }
                 if (reading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                FilterChipsRow(Pen.entries.map { it.label }, pen.ordinal, { onPen(Pen.entries[it]) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    FilterChipsRow(
+                        Pen.entries.map { it.label }, pen.ordinal, { onPen(Pen.entries[it]) },
+                        modifier = Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                    )
+                    // Always there, so that the window doesn't move under the finger after the first stroke.
+                    TextButton({ strokes.clear() }, enabled = strokes.isNotEmpty()) { Text("Clear") }
+                }
                 Row(
                     Modifier.fillMaxWidth().toggleable(keep, role = Role.Checkbox, onValueChange = { keep = it }),
                     verticalAlignment = Alignment.CenterVertically,
@@ -182,10 +190,13 @@ internal fun SignaturePad(
                         Text("Kept only in Folio. Settings can forget it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                // Wraps on a narrow phone or with large text; a plain row squeezed Use until its label was gone.
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     TextButton({ photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = !reading) { Text("Use a photo") }
-                    if (strokes.isNotEmpty()) TextButton({ strokes.clear() }) { Text("Clear") }
-                    Box(Modifier.weight(1f))
                     TextButton(onDismiss) { Text("Cancel") }
                     PillButton(
                         "Use",

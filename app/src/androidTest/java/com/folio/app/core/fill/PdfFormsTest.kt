@@ -182,6 +182,44 @@ class PdfFormsTest {
         assertEquals(0, ink(render(source), box, info.pages[0].shownWidth))
     }
 
+    @Test fun aListShowsItsLabelAndKeepsItsCode() = runBlocking {
+        val source = formPdf("list.pdf")
+        val options = listOf("DL" to "Delhi", "MH" to "Maharashtra", "UP" to "\u0909\u0924\u094d\u0924\u0930 \u092a\u094d\u0930\u0926\u0947\u0936")
+        PDDocument.load(source).use { doc ->
+            doc.documentCatalog.acroForm.getField("state").cosObject.setItem(COSName.OPT, COSArray().apply {
+                for ((export, shown) in options) add(COSArray().apply { add(COSString(export)); add(COSString(shown)) })
+            })
+            doc.save(source)
+        }
+        val info = PdfForms.read(source, null, temp)
+        val out = File(dir, "out.pdf")
+        fun state(check: (PDComboBox) -> Unit) = PDDocument.load(out).use { check(it.documentCatalog.acroForm.getField("state") as PDComboBox) }
+
+        assertEquals(PdfForms.Written(0, 0), PdfForms.write(source, null, temp, FillDraft().field("state", "MH"), info.fields, painter, out))
+        state { list ->
+            assertEquals(listOf("MH"), list.value)
+            assertEquals(options.map { it.first }, list.optionsExportValues)
+            assertEquals(options.map { it.second }, list.optionsDisplayValues)
+            val look = list.widgets[0].normalAppearanceStream.contents.use { String(it.readBytes(), Charsets.ISO_8859_1) }
+            assertTrue(look, "Maharashtra" in look)
+        }
+
+        // Helvetica can't write Hindi: the label goes over the box, the code is still stored.
+        assertEquals(PdfForms.Written(1, 0), PdfForms.write(source, null, temp, FillDraft().field("state", "UP"), info.fields, painter, out))
+        state { list ->
+            assertEquals(listOf("UP"), list.value)
+            assertEquals(options.map { it.second }, list.optionsDisplayValues)
+        }
+        val handle = PdfDocumentHandle.open(context, Uri.fromFile(out), null)
+        try {
+            assertTrue("the code is on the page, not the label", handle.search("UP").isEmpty())
+        } finally {
+            handle.close()
+        }
+        val box = info.fields.single { it.name == "state" }.box
+        assertTrue("no Hindi drawn in the box", ink(render(out), box, info.pages[0].shownWidth) > 30)
+    }
+
     @Test fun radioGroupsWithExportValuesCanBeChosen() {
         val source = File(dir, "radio.pdf")
         PDDocument().use { doc ->

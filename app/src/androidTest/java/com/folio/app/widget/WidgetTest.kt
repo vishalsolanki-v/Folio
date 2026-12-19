@@ -97,7 +97,7 @@ class WidgetTest {
         assertEquals(listOf("Scan", "Form photo", "Resize", "Make PDF", "PDF pages", "PDF to image"), buttons(draw(toolsViews(app, HomeAction.tools, wide))))
         assertEquals(listOf("Resize"), buttons(draw(toolsViews(app, listOf(HomeAction.Resize), icon))))
         assertEquals(listOf("Scan"), buttons(draw(toolsViews(app, HomeAction.tools, icon))))
-        assertEquals(6, buttons(draw(toolsViews(app, HomeAction.tools, Room(160, 160)))).size)
+        assertEquals(HomeAction.tools.size, buttons(draw(toolsViews(app, HomeAction.tools, Room(160, 160)))).size)
     }
 
     @Test fun eachWidgetKeepsItsOwnTools() = runBlocking {
