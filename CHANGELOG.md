@@ -82,6 +82,8 @@ Open them from **Tools** on the home screen, or from the More menu of an open pi
 
 ### Fixed
 
+- On Android 10 and older, the keyboard covered what you typed low in the text editor, and the Open button under a
+  PDF's password.
 - **Word files and web pages no longer hide the top bar.** On some phones the page was painted over Back, Search and the
   menu.
 - **Renaming can no longer lock Folio out of a file.** From Android 12, renaming a single file in the phone's storage
