@@ -1,0 +1,1 @@
+New: fill in and sign PDFs. Type into form boxes, add text, ticks, dates and your signature anywhere, even on scanned forms. Also new since 1.0.1: scan to PDF, photos and signatures for exam and job forms, resize pictures, pictures to PDF, PDF to pictures, PDF pages, bookmarks, continue reading and widgets. Folio is now 40% smaller.
