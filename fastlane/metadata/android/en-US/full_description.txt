@@ -1,0 +1,32 @@
+<p>Folio opens the files people send you, all in one calm app: PDF, Word, Excel, PowerPoint, text and code, Markdown, JSON, CSV, web pages, photos, music, video and ZIP archives. Tap a file in WhatsApp, Gmail, Files or Downloads and choose Folio, or open one from inside the app.</p>
+
+<p><b>Private by construction</b></p>
+<ul>
+<li>No internet permission: Android itself stops Folio from going online</li>
+<li>No other permissions: Folio sees only the files you open with it or the folders you add</li>
+<li>No ads, no account, no analytics, no tracking. Your Recents and settings stay on your phone</li>
+<li>Feedback and crash reports are email drafts you read before sending</li>
+</ul>
+
+<p><b>What it opens</b></p>
+<ul>
+<li>PDF with search, zoom, dark paper and passwords</li>
+<li>Word (.docx), Excel (.xlsx), CSV, PowerPoint (.pptx) with an outline view</li>
+<li>Text, Markdown, logs, JSON, XML, YAML, HTML and 25+ programming languages with syntax colours</li>
+<li>JPEG, PNG, WebP, GIF, HEIC, AVIF, SVG; MP3, M4A, FLAC, Ogg, MP4, MKV, WebM</li>
+<li>ZIP: browse it and open what's inside</li>
+</ul>
+
+<p><b>What it does</b></p>
+<ul>
+<li>Fill in and sign PDF forms, including scanned forms without boxes</li>
+<li>Scan paper to a clean PDF with the camera</li>
+<li>Make a photo or signature at the exact size and KB that exam and job forms ask for, and resize or convert pictures</li>
+<li>Combine pictures into a PDF, turn PDF pages into pictures, extract or delete pages</li>
+<li>Edit text, Markdown, CSV and code safely, with drafts that survive a crash</li>
+<li>Recents with search, filters, pins, bookmarks, continue reading and home screen widgets</li>
+</ul>
+
+<p>Every tool makes a new file and leaves your original as it is. Word, Excel and PowerPoint stay view-only so their layout never breaks.</p>
+
+<p>Folio is free and open source under the Apache 2.0 licence.</p>
