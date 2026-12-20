@@ -41,8 +41,12 @@ On one real phone (a low-end one if possible) and the API 26 emulator:
 
 ## 4. Build the release
 
-- [ ] Working tree clean (`git status`), on the commit to be tagged. Untracked files under `app/src` (for example a new drawable) **are** compiled into the APK, so commit them or move them out first. `keystore.properties` and the keystore are present but not tracked by git.
-- [ ] `./gradlew assembleRelease` succeeds. If it silently used the debug key, step 5 catches it (DIST-2).
+Exact commands: [`release.md`](release.md), "Reproducible builds".
+
+- [ ] Everything is committed and pushed; the commit to be tagged is known (full hash). Untracked files under `app/src` (for example a new drawable) **are** compiled into a working-tree build, so the APK is built from a clean clone, never from the working tree.
+- [ ] `JAVA_HOME` is **Eclipse Temurin 21** (`java -version` says `Temurin-21`), not Android Studio's JDK.
+- [ ] In a clean clone next to the repo, with `keystore.properties` copied in: `./gradlew clean assembleRelease --no-build-cache --no-configuration-cache --no-daemon` succeeds. If it silently used the debug key, step 5 catches it (DIST-2).
+- [ ] **Reproducible:** in a second clean clone of the same commit, `./gradlew clean assembleRelease -Pfolio.unsignedRelease --no-build-cache --no-configuration-cache --no-daemon`, then `apksigcopier copy <signed apk> app/build/outputs/apk/release/app-release-unsigned.apk copied.apk` and `cmp copied.apk <signed apk>` report no difference. This is the check F-Droid runs before it publishes our APK (DIST-5).
 - [ ] Rename the output to `Folio-<version>.apk`.
 
 ## 5. Verify the artifact (all on the renamed APK)
@@ -71,7 +75,7 @@ From TEST_MATRIX section M:
 
 ## 7. Publish
 
-- [ ] Tag `v<version>` on the verified commit and push the tag.
+- [ ] Tag `v<version>` on the commit the APK was built from (not a later README commit) and push the tag. F-Droid builds the tag's commit.
 - [ ] GitHub release: attach **only** `Folio-<version>.apk`, one APK, not marked as pre-release, so Obtainium picks it up. Include the changelog, the APK SHA-256 and the certificate SHA-256 (DIST-5).
 - [ ] README: version, date, size, SHA-256 and the certificate fingerprint.
 - [ ] Website (`src/data/apps.ts` in the portfolio repo): `version`, `size`, `sha256`, `released` and the changelog entry. "Check for updates" compares against this `version`.
@@ -87,6 +91,5 @@ From TEST_MATRIX section M:
 
 ### Not yet applicable
 
-- **F-Droid and IzzyOnDroid:** once DIST-1 and DIST-4 are done, add a step to update `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. F-Droid compatibility is **not** verified; see AUDIT.md, "Distribution and open source".
-- **Reproducible build check:** once it's set up (DIST-5), build twice from clean clones and compare the two APKs before signing.
+- **F-Droid and IzzyOnDroid:** once DIST-1 and DIST-4 are done, add a step to update `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. F-Droid's recipe and what it needs from each release are in `release.md`, "F-Droid".
 - **Google Play:** see the draft in `docs/release.md`.
