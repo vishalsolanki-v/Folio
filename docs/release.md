@@ -12,14 +12,89 @@ key to Play App Signing so existing installs keep updating.
 
 Each release:
 1. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`.
-2. `./gradlew testDebugUnitTest lintDebug assembleRelease` → `app/build/outputs/apk/release/app-release.apk`,
-   signed with the release key from `keystore.properties`.
-3. `python tools/finish_release.py app/build/outputs/apk/release/app-release.apk "<day month year>"` checks the APK (signer,
+2. `./gradlew testDebugUnitTest lintDebug`, then commit everything and push. The release APK is built from that
+   commit, never from a working tree (see "Reproducible builds" below).
+3. Build the signed APK from a clean clone, with Eclipse Temurin 21 (below) →
+   `app/build/outputs/apk/release/app-release.apk`, signed with the release key from `keystore.properties`.
+4. Check that F-Droid will be able to reproduce it (below).
+5. `python tools/finish_release.py app/build/outputs/apk/release/app-release.apk "<day month year>"` checks the APK (signer,
    version, permissions, alignment), makes `Folio-<version>.apk`, and puts version, date, size and SHA-256 into the
-   README and the date into the changelog. Commit those two files.
-4. GitHub: new release tagged `v<version>`, attach the APK, paste the changelog and the SHA-256.
-5. Portfolio repo `src/data/apps.ts`: `version`, `size`, `sha256`, `released`, and a new `changelog` entry on top.
+   README and the date into the changelog. Run it from the main checkout on the clone's APK, then commit those two files.
+6. GitHub: new release tagged `v<version>` **on the commit the APK was built from** (not the README commit after it: the
+   APK records its commit, and F-Droid builds the tag), attach the APK, paste the changelog and the SHA-256.
+7. F-Droid picks up the new tag on its own (see "F-Droid" below).
+8. Portfolio repo `src/data/apps.ts`: `version`, `size`, `sha256`, `released`, and a new `changelog` entry on top.
    The site's update notice ("Check for updates" in the app) compares against `version`.
+
+## Reproducible builds
+
+F-Droid rebuilds each release from source and, if its unsigned APK matches ours byte for byte apart from the signature,
+publishes **our** signed APK. Then F-Droid and GitHub installs can update each other. A release can only be reproduced
+if it is built exactly like this:
+
+- **JDK: Eclipse Temurin 21** (`D:\Android\jdk\jdk-21.0.13.1+2`, set as `JAVA_HOME` by `D:\Android\env.sh`).
+  `gradle/gradle-daemon-jvm.properties` asks for JDK 21, the default on F-Droid's build server. Never the JDK bundled
+  with Android Studio: it compresses files differently. In Android Studio, set Settings → Build Tools → Gradle →
+  Gradle JDK to the Temurin folder if it complains.
+- **From a clean clone of a pushed commit.** The APK records the commit (`META-INF/version-control-info.textproto`), and
+  untracked files under `app/src` would be compiled in. Clone next to the repo so `keystore.properties`' relative
+  `storeFile=../keys/...` still finds the key.
+- **On the command line**, without caches:
+
+```
+source /d/Android/env.sh
+cd "D:/code/Document App"
+git clone Folio folio-<version> && cd folio-<version> && git checkout <commit>
+cp ../Folio/keystore.properties .
+./gradlew clean assembleRelease --no-build-cache --no-configuration-cache --no-daemon
+```
+
+**Check it reproduces** (what F-Droid's build server will do): build the same commit again, unsigned, in a second clean
+clone, and copy the signature across. `-Pfolio.unsignedRelease` builds without a key and without signing.
+
+```
+cd "D:/code/Document App"
+git clone Folio folio-<version>-check && cd folio-<version>-check && git checkout <commit>
+./gradlew clean assembleRelease -Pfolio.unsignedRelease --no-build-cache --no-configuration-cache --no-daemon
+/d/Android/rbenv/Scripts/apksigcopier copy ../folio-<version>/app/build/outputs/apk/release/app-release.apk \
+    app/build/outputs/apk/release/app-release-unsigned.apk copied.apk
+cmp copied.apk ../folio-<version>/app/build/outputs/apk/release/app-release.apk && echo reproducible
+```
+
+`apksigcopier` is installed in `D:\Android\rbenv` (`pip install apksigcopier` in a venv). Copying our signature onto
+the unsigned build must give back the signed APK byte for byte. (`apksigcopier compare` does the same check but can't
+find `apksigner.bat` on Windows.) If `cmp` reports a difference, don't publish: compare the two APKs' entries (for
+example `unzip -lv` on both) to find what changed. Delete both clones afterwards.
+
+Checked on commit `be3348b` (1.2.0 plus this setup): two clean clones at different paths, with separate Gradle caches
+and different worker counts, gave the same unsigned APK, baseline profile included. A Linux build (WSL Ubuntu, Temurin 21) gave the same
+SHA-256 as the Windows builds: `7e1b8e0b…2d35`.
+Native libraries are packaged as the libraries ship them (`keepDebugSymbols`), so no NDK is involved.
+
+## F-Droid
+
+Recipe: `metadata/online.vishalsolanki.folio.yml` in fdroiddata (MR !63289). It builds the tag's commit with
+`-Pfolio.unsignedRelease` and checks it against `Folio-<version>.apk` from the GitHub release:
+
+```yaml
+Binaries: https://github.com/vishalsolanki-v/Folio/releases/download/v%v/Folio-%v.apk
+
+Builds:
+  - versionName: <version>
+    versionCode: <versionCode>
+    commit: <full commit hash of the tag>
+    subdir: app
+    gradle:
+      - yes
+    gradleprops:
+      - folio.unsignedRelease
+
+AllowedAPKSigningKeys: 19bf74536960acb7421491ba83096bf9f68ac68ea7ad5547810c557c328fe218
+```
+
+With `AllowedAPKSigningKeys`, F-Droid only ever publishes our signed APK: a release that doesn't reproduce is simply
+not published there. F-Droid's bot adds new versions from tags on its own, so the APK must be on the GitHub release,
+named exactly `Folio-<version>.apk`, when the tag appears.
 
 Obtainium users get the update from the GitHub release automatically.
 

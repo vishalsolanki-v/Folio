@@ -81,7 +81,9 @@ android {
     // The release key lives outside git: keystore.properties (storeFile, storePassword, keyAlias, keyPassword).
     // An APK signed with any other key can't update installed copies, so without it the release build fails (see
     // the check below). -Pfolio.debugSignedRelease signs a local test build with the debug key instead.
+    // -Pfolio.unsignedRelease builds it unsigned, for F-Droid to check it matches the published APK (docs/release.md).
     val debugSignedRelease = providers.gradleProperty("folio.debugSignedRelease").isPresent
+    val unsignedRelease = providers.gradleProperty("folio.unsignedRelease").isPresent
     val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f -> Properties().apply { f.inputStream().use(::load) } }
     signingConfigs {
         if (keystoreProps != null) {
@@ -101,7 +103,10 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
-            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug").takeIf { debugSignedRelease }
+            signingConfig = when {
+                unsignedRelease -> null
+                else -> signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug").takeIf { debugSignedRelease }
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             // Phones only: Intel (x86) phones ended at Android 6, below minSdk, and Intel Chromebooks translate ARM
@@ -126,6 +131,9 @@ android {
             // converts with them (TextMate highlighting only runs regular expressions on UTF-16 text).
             excludes += "tables/Transcoder_*"
         }
+        // Package native libraries as the libraries ship them. Stripping would depend on whether, and which, NDK is
+        // installed, and the APK must come out byte-for-byte the same on F-Droid's build server.
+        jniLibs.keepDebugSymbols += "**/*.so"
     }
 
     // No Google-encrypted dependency report in the APK: it's opaque to users and F-Droid rejects it.
@@ -136,14 +144,17 @@ android {
 }
 
 // Fail fast rather than build a release APK that can't update anyone's install.
-val releaseKeyMissing = !rootProject.file("keystore.properties").exists() && !providers.gradleProperty("folio.debugSignedRelease").isPresent
+val releaseKeyMissing = !rootProject.file("keystore.properties").exists() &&
+    !providers.gradleProperty("folio.debugSignedRelease").isPresent &&
+    !providers.gradleProperty("folio.unsignedRelease").isPresent
 tasks.named { it == "preReleaseBuild" }.configureEach {
     val missing = releaseKeyMissing
     doFirst {
         if (missing) {
             throw GradleException(
                 "No release key: add keystore.properties (see docs/release.md), " +
-                    "or pass -Pfolio.debugSignedRelease to sign a local test build with the debug key.",
+                    "pass -Pfolio.debugSignedRelease to sign a local test build with the debug key, " +
+                    "or -Pfolio.unsignedRelease to build it unsigned.",
             )
         }
     }
